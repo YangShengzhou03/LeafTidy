@@ -130,6 +130,8 @@ export interface OperationResult {
   success: boolean
   message?: string
   error?: string
+  /** 被操作的源文件路径，供按路径映射 */
+  source_path?: string
 }
 
 export interface ImageProcessResult {

@@ -40,38 +40,30 @@
       </div>
 
       <!-- 扫描进度 -->
-      <div class="progress-panel" v-if="scanning">
-        <div class="progress-header">
-          <span class="progress-title">{{ t('dup.scanning') }}</span>
-          <span class="progress-percent">{{ scanProgress.percentage.toFixed(1) }}%</span>
-        </div>
-        <el-progress :percentage="scanProgress.percentage" :stroke-width="12" :show-text="false" class="progress-bar" />
-        <div class="progress-stats">
-          <span>{{ t('dup.total') }} {{ scanProgress.total }}</span>
-          <span>{{ t('dup.scanned') }} {{ scanProgress.processed }}</span>
-        </div>
-        <div class="progress-current" v-if="scanProgress.current_item">
-          <span class="current-label">{{ t('dup.current') }}</span>
-          <span class="current-file">{{ scanProgress.current_item }}</span>
-        </div>
-      </div>
+      <ProgressPanel
+        v-if="scanning"
+        :title="t('dup.scanning')"
+        :percentage="scanProgress.percentage"
+        :stats="[
+          { text: `${t('dup.total')} ${scanProgress.total}` },
+          { text: `${t('dup.scanned')} ${scanProgress.processed}` },
+        ]"
+        :current-item="scanProgress.current_item"
+        :current-label="t('dup.current')"
+      />
 
       <!-- 清理进度 -->
-      <div class="progress-panel" v-if="cleaning">
-        <div class="progress-header">
-          <span class="progress-title">{{ t('dup.cleaning') }}</span>
-          <span class="progress-percent">{{ cleanProgress.percentage.toFixed(1) }}%</span>
-        </div>
-        <el-progress :percentage="cleanProgress.percentage" :stroke-width="12" :show-text="false" class="progress-bar" />
-        <div class="progress-stats">
-          <span>{{ t('dup.total') }} {{ cleanProgress.total }}</span>
-          <span>{{ t('dup.scanned') }} {{ cleanProgress.processed }}</span>
-        </div>
-        <div class="progress-current" v-if="cleanProgress.current_item">
-          <span class="current-label">{{ t('dup.current') }}</span>
-          <span class="current-file">{{ cleanProgress.current_item }}</span>
-        </div>
-      </div>
+      <ProgressPanel
+        v-if="cleaning"
+        :title="t('dup.cleaning')"
+        :percentage="cleanProgress.percentage"
+        :stats="[
+          { text: `${t('dup.total')} ${cleanProgress.total}` },
+          { text: `${t('dup.scanned')} ${cleanProgress.processed}` },
+        ]"
+        :current-item="cleanProgress.current_item"
+        :current-label="t('dup.current')"
+      />
 
       <div class="action-bar">
         <el-button v-if="cleaning" type="danger" @click="stopClean">
@@ -163,9 +155,11 @@ import { invoke } from '@tauri-apps/api/core'
 import { Star, Document, CircleCheck, Warning, Search, ScaleToOriginal, Check, Picture, Delete, FolderOpened, Close } from '@element-plus/icons-vue'
 import { t } from '@/i18n'
 import LazyThumb from '@/components/LazyThumb.vue'
+import ProgressPanel from '@/components/ProgressPanel.vue'
 import { useFileOps } from '@/composables/useFileOps'
 import { useLog, type FileResult } from '@/composables/useLog'
 import { useBatchTask } from '@/composables/useBatchTask'
+import { toMessage } from '@/utils/toMessage'
 import { TASK_EVENT, TASK_SCOPE } from '@/constants/tasks'
 import type { WorkDirectory, DuplicateScanResult, DuplicateGroup, BatchOperationResult, TaskProgress } from '@/types'
 
@@ -212,7 +206,7 @@ async function stopScan() {
     title: t('dup.tip'),
     message: t('dup.stopping'),
     errorTitle: t('dup.error'),
-    failed: (e) => t('dup.stopFailed', { e: String(e) }),
+    failed: (e) => t('dup.stopFailed', { e: toMessage(e) }),
   })
 }
 
@@ -221,7 +215,7 @@ async function stopClean() {
     title: t('dup.tip'),
     message: t('dup.cleanStopping'),
     errorTitle: t('dup.error'),
-    failed: (e) => t('dup.stopFailed', { e: String(e) }),
+    failed: (e) => t('dup.stopFailed', { e: toMessage(e) }),
   })
 }
 
@@ -438,8 +432,8 @@ async function cleanDuplicates(paths: string[]) {
       : await invoke<BatchOperationResult>('clean_duplicates', { paths, useTrash: mode === 'trash' })
   }, {
     onSuccess: async (res) => {
-      const results: FileResult[] = res.results.map((r, index) => ({
-        source_path: paths[index] || '',
+      const results: FileResult[] = res.results.map(r => ({
+        source_path: r.source_path || '',
         target_path: isMove && r.success ? outputDir.value : undefined,
         success: r.success,
         error: r.error,
@@ -698,16 +692,6 @@ async function cleanDuplicates(paths: string[]) {
 
 .original-icon {
   color: var(--primary);
-}
-
-/* 空结果 */
-.empty-result {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 40px;
-  color: var(--text-muted);
 }
 
 .empty-icon {

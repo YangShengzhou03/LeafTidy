@@ -87,3 +87,17 @@ pub fn set_log_retention(state: State<'_, AppState>, days: u32) -> Result<(), St
     // 立即按新保留期清理，而不是等下次启动
     state.log_manager.clean_expired(u64::from(days))
 }
+
+#[allow(clippy::needless_pass_by_value)]
+#[tauri::command]
+/// 把日志文本导出到用户选择的文件路径（“另存为”）。
+///
+/// # Errors
+///
+/// - 目标路径不可写或写入失败时返回错误
+pub fn export_logs_to_file(path: String, content: String) -> Result<(), String> {
+    let target = std::path::Path::new(&path);
+    crate::fs_util::atomic_write(target, content.as_bytes())?;
+    log::info!("导出日志: {path}");
+    Ok(())
+}

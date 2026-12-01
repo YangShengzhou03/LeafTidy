@@ -1,6 +1,6 @@
 [package]
 name = "leaf-tidy"
-version = "1.0.1"
+version = "1.0.2"
 description = "一站式全域文件治理与数字化资产规整工具"
 authors = ["Yangshengzhou"]
 edition = "2021"

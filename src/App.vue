@@ -61,12 +61,15 @@
       <div class="sidebar-right" :style="{ width: layout.rightBarWidth + 'px' }">
         <div class="sidebar-header" @mousedown="startDragging">
           <div class="window-btns">
-            <el-button class="btn-win" @mousedown.stop @click.stop="minimizeWindow">
+            <el-button class="btn-win" :title="t('app.window.minimize')" :aria-label="t('app.window.minimize')"
+              @mousedown.stop @click.stop="minimizeWindow">
               <el-icon>
                 <Minus />
               </el-icon>
             </el-button>
-            <el-button class="btn-win" @mousedown.stop @click.stop="maximizeWindow">
+            <el-button class="btn-win" :title="isMaximized ? t('app.window.restore') : t('app.window.maximize')"
+              :aria-label="isMaximized ? t('app.window.restore') : t('app.window.maximize')"
+              @mousedown.stop @click.stop="maximizeWindow">
               <el-icon v-if="!isMaximized">
                 <svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
                   <path fill="currentColor" d="M160 160v704h704V160H160zm64 64h576v576H224V224z" />
@@ -79,7 +82,8 @@
                 </svg>
               </el-icon>
             </el-button>
-            <el-button class="btn-win close" @mousedown.stop @click.stop="closeWindow">
+            <el-button class="btn-win close" :title="t('app.window.close')" :aria-label="t('app.window.close')"
+              @mousedown.stop @click.stop="closeWindow">
               <el-icon>
                 <Close />
               </el-icon>
@@ -95,12 +99,12 @@
   <el-dialog
     v-model="updateDialogVisible"
     :title="t('app.updateFoundTitle')"
-    width="420px"
+    width="480px"
     :close-on-click-modal="false"
   >
     <p class="update-dialog-msg">{{ t('app.updateFoundMessage', { version: updateVersion }) }}</p>
     <p v-if="updateNotes" class="update-dialog-notes">{{ updateNotes }}</p>
-    <el-progress v-if="updateDownloading" :percentage="updatePercent" :stroke-width="14" />
+    <el-progress v-if="updateDownloading" :percentage="updatePercent" :stroke-width="12" />
     <template #footer>
       <el-button @click="dismissUpdate">{{ t('app.updateRemindLater') }}</el-button>
       <el-button type="primary" :disabled="updateDownloading" @click="startUpdateDownload">
@@ -146,6 +150,7 @@ const AboutPage = defineAsyncComponent(() => import('./views/AboutPage.vue'))
 import { useLayout, MIN_LEFT_WIDTH, MAX_LEFT_WIDTH, MIN_RIGHT_WIDTH, MAX_RIGHT_WIDTH } from '@/composables/useLayout'
 import { useLog } from '@/composables/useLog'
 import { loadSettings } from '@/utils/settings'
+import { toMessage } from '@/utils/toMessage'
 import { t, locale } from '@/i18n'
 import { TASK_EVENT } from '@/constants/tasks'
 
@@ -461,7 +466,7 @@ onMounted(async () => {
   trayOpenOutputUnlisten = await listen('tray-open-output', () => {
     if (outputDir.value) {
       invoke('open_in_explorer', { path: outputDir.value }).catch((e) => {
-        ElNotification({ type: 'error', title: t('app.error'), message: t('app.openFileFailed', { msg: String(e) }) })
+        ElNotification({ type: 'error', title: t('app.error'), message: t('app.openFileFailed', { msg: toMessage(e) }) })
       })
     }
   })

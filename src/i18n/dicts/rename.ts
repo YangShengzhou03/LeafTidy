@@ -69,6 +69,8 @@ const dict: Dict = {
   'rename.tag.model': { 'zh-CN': '相机型号', 'zh-TW': '相機型號', en: 'Camera model' },
   'rename.tag.exact_size': { 'zh-CN': '文件大小', 'zh-TW': '檔案大小', en: 'File size' },
   'rename.tag.space': { 'zh-CN': '空格', 'zh-TW': '空格', en: 'Space' },
+  'rename.confirm.title': { 'zh-CN': '确认执行', 'zh-TW': '確認執行', en: 'Confirm' },
+  'rename.confirm.message': { 'zh-CN': '重命名可能覆盖同名文件且不可自动撤销，确定继续吗？', 'zh-TW': '重新命名可能覆蓋同名檔案且不可自動復原，確定繼續嗎？', en: 'Renaming may overwrite files with the same name and cannot be undone automatically. Continue?' },
 }
 
 export default dict

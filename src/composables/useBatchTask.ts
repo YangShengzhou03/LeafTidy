@@ -2,6 +2,8 @@ import { inject, ref, type Ref } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { ElNotification } from 'element-plus'
 import { isCancelledError } from '@/utils/cancel'
+import { reportFrontendError } from '@/utils/frontendLog'
+import { toMessage } from '@/utils/toMessage'
 import type { CancelResult } from '@/types'
 import { useProgressListener } from './useProgressListener'
 
@@ -65,7 +67,9 @@ export function useBatchTask<P>(config: {
       if (isCancelledError(e)) {
         await handlers.onCancelled?.()
       } else {
-        handlers.onError?.(String(e))
+        // invoke 失败统一上报，页面只负责自己的文案提示
+        reportFrontendError('任务执行失败', e)
+        handlers.onError?.(toMessage(e))
       }
       return undefined
     } finally {

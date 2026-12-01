@@ -258,6 +258,9 @@ const dict: Dict = {
   'ai.log.personRename': { 'zh-CN': '人物改名: {name}', 'zh-TW': '人物改名: {name}', en: 'Person renamed: {name}' },
   'ai.log.personMerge': { 'zh-CN': '人物合并: {source} → {target}', 'zh-TW': '人物合併: {source} → {target}', en: 'Person merged: {source} → {target}' },
   'ai.log.personArchive': { 'zh-CN': '按人物归档: 成功 {success}/{total} 个文件, 保存位置: {dir}', 'zh-TW': '按人物歸檔: 成功 {success}/{total} 個檔案, 儲存位置: {dir}', en: 'Archive by person: {success}/{total} files succeeded, save location: {dir}' },
+  'ai.log.classifyDone': { 'zh-CN': 'AI内容分类完成: 成功 {s}/{total}，失败 {f}', 'zh-TW': 'AI內容分類完成: 成功 {s}/{total}，失敗 {f}', en: 'AI content classification done: {s}/{total} succeeded, {f} failed' },
+  'ai.log.faceDone': { 'zh-CN': '人脸聚类完成: 共 {n} 组', 'zh-TW': '人臉聚類完成: 共 {n} 組', en: 'Face clustering done: {n} groups' },
+  'ai.log.hybridDone': { 'zh-CN': '混合模式完成: 人脸 {face} 张, 分类成功 {cls} 张', 'zh-TW': '混合模式完成: 人臉 {face} 張, 分類成功 {cls} 張', en: 'Hybrid done: {face} faces, {cls} classified' },
 }
 
 export default dict

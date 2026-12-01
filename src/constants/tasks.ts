@@ -7,6 +7,7 @@ export const TASK_SCOPE = {
   duplicateClean: 'duplicate-clean',
   move: 'move',
   cleanup: 'cleanup',
+  cleanupDelete: 'cleanup-delete',
   classify: 'classify',
   faces: 'faces',
   fixDate: 'fix-date',

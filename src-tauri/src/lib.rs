@@ -42,6 +42,22 @@ fn toggle_window(app: &tauri::AppHandle) {
     }
 }
 
+/// 同时写两个目标的 Writer，用于诊断日志终端 + 文件双输出。
+struct TeeWriter<W1: std::io::Write, W2: std::io::Write>(W1, W2);
+
+impl<W1: std::io::Write, W2: std::io::Write> std::io::Write for TeeWriter<W1, W2> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let n = self.0.write(buf)?;
+        self.1.write_all(buf)?;
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()?;
+        self.1.flush()
+    }
+}
+
 /// 启动应用。
 ///
 /// # Panics
@@ -50,12 +66,6 @@ fn toggle_window(app: &tauri::AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 #[allow(clippy::too_many_lines)]
 pub fn run() {
-    // 初始化日志系统：默认 Info 级别，可通过 LEAF_TIDY_LOG=debug 覆盖
-    env_logger::Builder::from_env(env_logger::Env::default().filter_or("LEAF_TIDY_LOG", "info"))
-        .format_timestamp_millis()
-        .init();
-
-    log::info!("轻羽归档启动");
     let log_manager = audit_log::LogManager::new(None);
     let retention = u64::from(log_manager.get_retention_days());
     let _ = log_manager.clean_expired(retention);
@@ -67,6 +77,19 @@ pub fn run() {
             show_main_window(app);
         }))
         .setup(|app| {
+            // 诊断日志同时写终端与文件（app_data_dir/logs/app.log），打包后也能排查
+            if let Some(dir) = app.path().app_data_dir().ok().map(|d| d.join("logs")) {
+                if std::fs::create_dir_all(&dir).is_ok() {
+                    if let Ok(file) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("app.log")) {
+                        let _ = env_logger::Builder::from_env(env_logger::Env::default().filter_or("LEAF_TIDY_LOG", "info"))
+                            .format_timestamp_millis()
+                            .target(env_logger::Target::Pipe(Box::new(TeeWriter(std::io::stderr(), file))))
+                            .try_init();
+                    }
+                }
+            }
+            log::info!("轻羽归档启动");
+
             init_geocode_data(Some(app.handle()));
 
             // 更新已装好的首次启动：推送更新内容给前端并清理更新目录
@@ -169,6 +192,7 @@ pub fn run() {
             commands::geocode::query_location,
             commands::logs::write_event,
             commands::logs::query_logs_by_date,
+            commands::logs::export_logs_to_file,
             commands::logs::query_daily_summary,
             commands::logs::delete_logs_by_date,
             commands::logs::get_app_settings,

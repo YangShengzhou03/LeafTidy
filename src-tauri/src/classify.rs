@@ -2,8 +2,9 @@ use image::imageops::FilterType;
 use ort::session::builder::GraphOptimizationLevel;
 use ort::session::Session;
 use ort::value::Tensor;
-use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::image_util;
 use crate::imagenet_labels;
@@ -52,9 +53,10 @@ fn load_builtin_model(model_id: &str) -> Result<(&'static [u8], u32), String> {
 
 // --- 图片分类器 ---
 
-/// 图片分类器
+/// 图片分类器。`Session` 本身是 `Send + Sync`，用 `Mutex` 取得 `&mut` 以调用 `run`，
+/// 从而让分类器可以跨批次缓存复用。
 pub struct ImageClassifier {
-    session: RefCell<Session>,
+    session: Mutex<Session>,
     input_size: u32,
 }
 
@@ -65,7 +67,7 @@ impl ImageClassifier {
             .with_optimization_level(GraphOptimizationLevel::Level3)?
             .with_intra_threads(2)?
             .commit_from_file(model_path.as_ref())?;
-        Ok(Self { session: RefCell::new(session), input_size })
+        Ok(Self { session: Mutex::new(session), input_size })
     }
 
     /// 从内存字节创建分类器（内置模型）
@@ -74,7 +76,7 @@ impl ImageClassifier {
             .with_optimization_level(GraphOptimizationLevel::Level3)?
             .with_intra_threads(2)?
             .commit_from_memory(model_bytes)?;
-        Ok(Self { session: RefCell::new(session), input_size })
+        Ok(Self { session: Mutex::new(session), input_size })
     }
 
     /// 对单张图片进行分类
@@ -106,7 +108,7 @@ impl ImageClassifier {
         let input_tensor = Tensor::from_array(input_array)
             .map_err(|e| format!("创建输入失败: {e}"))?;
 
-        let mut session = self.session.borrow_mut();
+        let mut session = self.session.lock().unwrap_or_else(|e| e.into_inner());
         let outputs = session.run(ort::inputs![input_tensor])
             .map_err(|e| format!("推理失败: {e}"))?;
 
@@ -139,6 +141,48 @@ impl ImageClassifier {
     }
 }
 
+/// 分类器缓存：ONNX 会话加载耗时数百毫秒，跨批次复用同一模型。
+/// 分类任务由全局锁串行，进程内缓存只服务这一个使用者。
+static CLASSIFIER_CACHE: OnceLock<Mutex<HashMap<String, Arc<ImageClassifier>>>> = OnceLock::new();
+
+fn classifier_cache() -> &'static Mutex<HashMap<String, Arc<ImageClassifier>>> {
+    CLASSIFIER_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// 按模型标识取缓存的分类器，未命中则构建并写入缓存。
+///
+/// ponytail: 自定义模型按路径字符串缓存，运行期替换同名文件不会触发重建；
+/// 升级路径：把文件 mtime 并入缓存 key。
+fn get_or_build_classifier(model_source: &str, is_builtin: bool) -> Result<Arc<ImageClassifier>, String> {
+    let key = if is_builtin {
+        format!("builtin:{model_source}")
+    } else {
+        format!("custom:{model_source}")
+    };
+    let cached = classifier_cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&key)
+        .map(Arc::clone);
+    if let Some(classifier) = cached {
+        log::info!("[AI分类] 复用已加载模型: {key}");
+        return Ok(classifier);
+    }
+
+    let classifier = if is_builtin {
+        let (bytes, input_size) = load_builtin_model(model_source)?;
+        ImageClassifier::from_bytes(bytes, input_size)
+    } else {
+        ImageClassifier::new(model_source, DEFAULT_CUSTOM_MODEL_INPUT_SIZE)
+    };
+    let classifier = Arc::new(classifier.map_err(|e| format!("[AI分类] 模型加载失败: {e}"))?);
+    classifier_cache()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key, Arc::clone(&classifier));
+    Ok(classifier)
+}
+
 /// 逐张分类并复制图片（识别一张 → 复制一张）
 #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::too_many_lines, clippy::too_many_arguments)]
 pub fn classify_images_batch(
@@ -162,24 +206,11 @@ pub fn classify_images_batch(
     log_callback(&msg);
     let load_start = std::time::Instant::now();
 
-    let classifier = if is_builtin {
-        let (bytes, input_size) = load_builtin_model(model_source)?;
-        ImageClassifier::from_bytes(bytes, input_size)
-            .map_err(|e| {
-                let msg = format!("[AI分类] 模型加载失败: {e}");
-                log::error!("{msg}");
-                log_callback(&msg);
-                msg
-            })?
-    } else {
-        ImageClassifier::new(model_source, DEFAULT_CUSTOM_MODEL_INPUT_SIZE)
-            .map_err(|e| {
-                let msg = format!("[AI分类] 模型加载失败: {e}");
-                log::error!("{msg}");
-                log_callback(&msg);
-                msg
-            })?
-    };
+    let classifier = get_or_build_classifier(model_source, is_builtin).map_err(|msg| {
+        log::error!("{msg}");
+        log_callback(&msg);
+        msg
+    })?;
 
     let load_elapsed = load_start.elapsed().as_millis();
     let msg = format!("[AI分类] 模型加载完成，耗时 {load_elapsed}ms");

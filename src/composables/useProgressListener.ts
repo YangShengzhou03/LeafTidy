@@ -1,5 +1,6 @@
 import { onMounted, onUnmounted } from 'vue'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
+import { reportFrontendError } from '@/utils/frontendLog'
 
 /**
  * 订阅后端进度事件：组件挂载时自动注册，卸载时自动清理。
@@ -18,7 +19,7 @@ export function useProgressListener<T>(
       if (disposed) fn()
       else unlisten = fn
     } catch (e) {
-      console.error(`[useProgressListener] 注册 ${event} 失败:`, e)
+      reportFrontendError(`进度事件注册失败(${event})`, e)
     }
   })
 

@@ -8,23 +8,18 @@
       <!-- 当前模型与置信度阈值 -->
       <div class="config-panel">
         <div class="config-row">
-          <div class="config-item threshold-item">
-            <span class="model-display-label">{{ t('ai.mode') }}</span>
-            <el-select v-model="mode" :disabled="classifying" class="threshold-select">
+          <div class="config-item field-row">
+            <span class="field-label">{{ t('ai.mode') }}</span>
+            <el-select v-model="mode" :disabled="classifying" class="form-control">
               <el-option :value="'hybrid'" :label="t('ai.mode.hybrid')" />
               <el-option :value="'content'" :label="t('ai.mode.content')" />
               <el-option :value="'face'" :label="t('ai.mode.face')" />
             </el-select>
           </div>
           <template v-if="mode !== 'face'">
-            <div class="config-item model-display">
-              <span class="model-display-label">{{ t('ai.model.current') }}</span>
-              <span class="model-display-name">{{ currentModelName }}</span>
-              <span class="model-display-hint">{{ t('ai.model.hint') }}</span>
-            </div>
-            <div class="config-item threshold-item">
-              <span class="model-display-label">{{ t('ai.confidenceThreshold') }}</span>
-              <el-select v-model="CONFIDENCE_THRESHOLD" :disabled="classifying" class="threshold-select">
+            <div class="config-item field-row">
+              <span class="field-label">{{ t('ai.confidenceThreshold') }}</span>
+              <el-select v-model="CONFIDENCE_THRESHOLD" :disabled="classifying" class="form-control">
                 <el-option
                   v-for="opt in THRESHOLD_OPTIONS"
                   :key="opt.value"
@@ -35,8 +30,8 @@
             </div>
           </template>
           <template v-if="mode === 'face'">
-            <div class="config-item model-display">
-              <span class="model-display-label">{{ t('ai.model.current') }}</span>
+            <div class="config-item field-row">
+              <span class="field-label">{{ t('ai.model.current') }}</span>
               <span class="model-display-name">YuNet + SFace</span>
               <span class="model-display-hint">{{ t('ai.face.modelHint') }}</span>
             </div>
@@ -45,23 +40,14 @@
       </div>
 
       <!-- 进度显示 -->
-      <div class="progress-panel" v-if="classifying">
-        <div class="progress-header">
-          <span class="progress-title">{{ progressTitle }}</span>
-          <span class="progress-percent">{{ progress.percentage.toFixed(1) }}%</span>
-        </div>
-        <el-progress :percentage="progress.percentage" :stroke-width="12" :show-text="false" class="progress-bar" />
-        <div class="progress-stats">
-          <span>{{ t('ai.progress.scanned', { n: progress.processed }) }}</span>
-          <span v-if="progress.current_category" class="current-cat">
-            {{ progress.current_category }}
-          </span>
-        </div>
-        <div class="progress-current" v-if="progress.current_item">
-          <span class="current-label">{{ t('photos.common.current') }}</span>
-          <span class="current-file">{{ getFileName(progress.current_item) }}</span>
-        </div>
-      </div>
+      <ProgressPanel
+        v-if="classifying"
+        :title="progressTitle"
+        :percentage="progress.percentage"
+        :stats="classifyStats"
+        :current-item="progress.current_item ? getFileName(progress.current_item) : undefined"
+        :current-label="t('photos.common.current')"
+      />
 
       <!-- 操作按钮 -->
       <div class="action-bar">
@@ -104,10 +90,10 @@
       </div>
 
       <!-- 合并人物对话框 -->
-      <el-dialog v-model="mergeDialogVisible" :title="t('ai.face.mergeTitle')" width="400px" :append-to-body="true">
+      <el-dialog v-model="mergeDialogVisible" :title="t('ai.face.mergeTitle')" width="480px" :append-to-body="true">
         <div class="merge-row">
           <span class="merge-label">{{ t('ai.face.mergeTarget') }}</span>
-          <el-select v-model="mergeTargetId" style="flex: 1">
+          <el-select v-model="mergeTargetId" class="form-control">
             <el-option v-for="g in mergeCandidates" :key="g.id" :value="g.id" :label="g.name" />
           </el-select>
         </div>
@@ -144,7 +130,7 @@
             <span>{{ t('photos.common.failedCount', { n: failCount }) }}</span>
           </div>
           <div class="result-list">
-            <div v-for="result in failResults" :key="result.source_path" class="result-item fail">
+            <div v-for="result in failResults" :key="result.source_path" class="result-item error">
               <el-icon><CircleCloseFilled /></el-icon>
               <span class="result-name clickable" @click="openFile(result.source_path)" :title="result.source_path">{{
                 getFileName(result.source_path) }}</span>
@@ -190,8 +176,10 @@ import { useBatchTask } from '@/composables/useBatchTask'
 import { TASK_EVENT, TASK_SCOPE } from '@/constants/tasks'
 import { isCancelledError } from '@/utils/cancel'
 import { loadSettings, saveSettings } from '@/utils/settings'
+import { toMessage } from '@/utils/toMessage'
 import { t } from '@/i18n'
 import LazyThumb from '@/components/LazyThumb.vue'
+import ProgressPanel from '@/components/ProgressPanel.vue'
 import type { WorkDirectory, ClassifyResult, ClassifyProgress, ClassifyRule, PersonGroup, Person, BatchOperationResult } from '@/types'
 
 echarts.use([PieChart, TooltipComponent, CanvasRenderer])
@@ -221,6 +209,13 @@ const emptyProgress = (): ClassifyProgress => ({
 })
 const progress = ref<ClassifyProgress>(emptyProgress())
 
+const classifyStats = computed(() => [
+  { text: t('ai.progress.scanned', { n: progress.value.processed }) },
+  ...(progress.value.current_category
+    ? [{ text: progress.value.current_category, type: 'primary' as const }]
+    : []),
+])
+
 // 内容分类、人脸聚类、混合三种流程共用一个进度面板与结果列表，
 // 因此使用同一个任务骨架同时监听两段流程的事件、同时取消两个作用域。
 const { running: classifying, run, cancel } = useBatchTask<ClassifyProgress>({
@@ -229,14 +224,6 @@ const { running: classifying, run, cancel } = useBatchTask<ClassifyProgress>({
   initialProgress: emptyProgress,
   onProgress: (payload) => {
     progress.value = payload
-    // 分类中逐张追加结果，实时展示；只保留最近 500 条，
-    // 避免上万张图片时数组无限增长导致每帧重渲染整张表
-    if (payload.result) {
-      results.value.push(payload.result)
-      if (results.value.length > 500) {
-        results.value.splice(0, results.value.length - 500)
-      }
-    }
   },
 })
 
@@ -412,7 +399,7 @@ async function stopClassify() {
     title: t('photos.common.tip'),
     message: t('ai.cancelled'),
     errorTitle: t('photos.common.error'),
-    failed: (e) => String(e),
+    failed: (e) => toMessage(e),
   })
 }
 
@@ -476,7 +463,7 @@ async function startClassify() {
       outputDir: outputDir.value,
     })
   }, {
-    onSuccess: (res) => {
+    onSuccess: async (res) => {
       if (!res) {
         ElNotification({ type: 'warning', title: t('photos.common.warning'), message: t('ai.noImages') })
         return
@@ -484,6 +471,7 @@ async function startClassify() {
       results.value = res
       const success = res.filter(r => r.success).length
       const fail = res.filter(r => !r.success).length
+      await useLog().logEvent(t('ai.log.classifyDone', { total: res.length, s: success, f: fail }))
       if (fail === 0) {
         ElNotification({ type: 'success', title: t('photos.common.success'), message: t('ai.doneAll', { n: success }) })
       } else {
@@ -525,7 +513,8 @@ async function startFaceCluster() {
     faceAnalyzed.value = true
     return res
   }, {
-    onSuccess: (res) => {
+    onSuccess: async (res) => {
+      await useLog().logEvent(t('ai.log.faceDone', { n: res.length }))
       ElNotification({ type: 'success', title: t('photos.common.success'), message: t('ai.face.done', { n: res.length }) })
     },
     onCancelled: () => {
@@ -593,11 +582,12 @@ async function startHybrid() {
       clsCount: results.value.filter(r => r.success).length,
     }
   }, {
-    onSuccess: (res) => {
+    onSuccess: async (res) => {
       if (!res) {
         ElNotification({ type: 'warning', title: t('photos.common.warning'), message: t('ai.noImages') })
         return
       }
+      await useLog().logEvent(t('ai.log.hybridDone', { face: res.faceCount, cls: res.clsCount }))
       ElNotification({
         type: 'success',
         title: t('photos.common.success'),
@@ -608,7 +598,7 @@ async function startHybrid() {
       ElNotification({ type: 'info', title: t('photos.common.tip'), message: t('ai.cancelled') })
     },
     onError: (e) => {
-      ElNotification({ type: 'error', title: t('photos.common.error'), message: String(e) })
+      ElNotification({ type: 'error', title: t('photos.common.error'), message: toMessage(e) })
     },
   })
 }
@@ -629,7 +619,7 @@ async function renamePerson(group: PersonGroup) {
     useLog().logEvent(t('ai.log.personRename', { name }))
   } catch (e) {
     if (e !== 'cancel' && e !== 'close') {
-      ElNotification({ type: 'error', title: t('photos.common.error'), message: String(e) })
+      ElNotification({ type: 'error', title: t('photos.common.error'), message: toMessage(e) })
     }
   }
 }
@@ -664,8 +654,8 @@ async function confirmMerge() {
     personGroups.value = personGroups.value.filter(g => g.id !== source.id)
     mergeDialogVisible.value = false
     useLog().logEvent(t('ai.log.personMerge', { source: source.name, target: target.name }))
-  } catch (e: any) {
-    ElNotification({ type: 'error', title: t('photos.common.error'), message: String(e) })
+  } catch (e) {
+    ElNotification({ type: 'error', title: t('photos.common.error'), message: toMessage(e) })
   }
 }
 
@@ -692,11 +682,11 @@ async function archiveByPerson() {
       ElNotification({ type: 'warning', title: t('photos.common.warning'), message: t('ai.face.archivedPartial', { n: res.success_count, m: res.fail_count }) })
     }
     useLog().logEvent(t('ai.log.personArchive', { success: res.success_count, total: res.total, dir: outputDir.value }))
-  } catch (e: any) {
+  } catch (e) {
     if (isCancelledError(e)) {
       ElNotification({ type: 'info', title: t('photos.common.tip'), message: t('ai.cancelled') })
     } else {
-      ElNotification({ type: 'error', title: t('photos.common.error'), message: String(e) })
+      ElNotification({ type: 'error', title: t('photos.common.error'), message: toMessage(e) })
     }
   } finally {
     archiving.value = false
@@ -710,42 +700,15 @@ async function archiveByPerson() {
 <style scoped>
 /* Page-specific styles (shared styles in components.css) */
 
-.model-display {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.model-display-label {
+/* 三个文字统一为与 .field-label 相同的 span 样式 */
+.model-display-name,
+.model-display-hint {
   font-size: 13px;
   color: var(--text-secondary);
 }
 
-.model-display-name {
-  font-size: 13px;
-  color: var(--text);
-  font-weight: 500;
-}
-
 .model-display-hint {
-  font-size: 12px;
-  color: var(--text-muted);
   margin-left: auto;
-}
-
-.threshold-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.threshold-select {
-  width: 180px;
-}
-
-.current-cat {
-  color: var(--primary);
-  font-weight: 500;
 }
 
 .category-summary {
@@ -804,11 +767,6 @@ async function archiveByPerson() {
   min-width: 32px;
   text-align: right;
   flex-shrink: 0;
-}
-
-.result-list {
-  gap: 6px;
-  max-height: 200px;
 }
 
 .result-name {
@@ -883,6 +841,9 @@ async function archiveByPerson() {
   padding: 4px 8px 4px 4px;
   border-radius: 8px;
   max-width: 220px;
+  /* 视口外跳过渲染，长人脸列表滚动不卡 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
 }
 
 .face-item:hover {

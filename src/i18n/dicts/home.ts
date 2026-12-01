@@ -6,6 +6,7 @@ const dict: Dict = {
   'home.outputDir.title': { 'zh-CN': '保存位置', 'zh-TW': '儲存位置', en: 'Save Location' },
   'home.outputDir.empty': { 'zh-CN': '点击选择整理后文件的保存位置', 'zh-TW': '點擊選擇整理後檔案的儲存位置', en: 'Click to choose where organized files go' },
   'home.add': { 'zh-CN': '添加', 'zh-TW': '新增', en: 'Add' },
+  'home.removeItem': { 'zh-CN': '移除', 'zh-TW': '移除', en: 'Remove' },
 
   'home.dialog.selectWorkDirs': { 'zh-CN': '选择需要整理的文件夹', 'zh-TW': '選擇需要整理的資料夾', en: 'Select folders to organize' },
   'home.dialog.selectOutputDir': { 'zh-CN': '选择整理后文件的保存位置', 'zh-TW': '選擇整理後檔案的儲存位置', en: 'Choose where to save organized files' },

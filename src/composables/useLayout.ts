@@ -5,7 +5,7 @@ import { debounce } from '@/utils/debounce'
 const LAYOUT_STORAGE_KEY = 'leaf-tidy-layout'
 const WORK_DIRS_KEY = 'leaf-tidy-work-dirs'
 const OUTPUT_DIR_KEY = 'leaf-tidy-output-dir'
-export const MIN_LEFT_WIDTH = 160
+export const MIN_LEFT_WIDTH = 180
 export const MAX_LEFT_WIDTH = 400
 export const MIN_RIGHT_WIDTH = 240
 export const MAX_RIGHT_WIDTH = 400

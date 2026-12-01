@@ -74,7 +74,7 @@ async function deleteLog(row: LogDaySummary) {
       ElNotification({ type: 'success', title: t('logs.status.success'), message: t('logs.deleted') })
       dailyLogs.value = dailyLogs.value.filter(l => l.date !== row.date)
     } else {
-      ElNotification({ type: 'warning', title: t('logs.status.success'), message: t('logs.deletedNone') })
+      ElNotification({ type: 'warning', title: t('common.warning'), message: t('logs.deletedNone') })
     }
   } catch (e) {
     if (e !== 'cancel' && e !== 'close') {

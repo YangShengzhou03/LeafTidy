@@ -26,8 +26,10 @@ declare module 'vue' {
     ElProgress: typeof import('element-plus/es')['ElProgress']
     ElSelect: typeof import('element-plus/es')['ElSelect']
     ElTag: typeof import('element-plus/es')['ElTag']
+    ImageSelectGrid: typeof import('./src/components/ImageSelectGrid.vue')['default']
     LazyThumb: typeof import('./src/components/LazyThumb.vue')['default']
     LeftSidebar: typeof import('./src/components/LeftSidebar.vue')['default']
+    ProgressPanel: typeof import('./src/components/ProgressPanel.vue')['default']
     RightSidebar: typeof import('./src/components/RightSidebar.vue')['default']
   }
 }

@@ -28,9 +28,9 @@
         <!-- 阈值设置行 -->
         <div class="config-row">
           <!-- 模糊阈值（仅勾选模糊时显示） -->
-          <div class="config-item threshold-item" v-if="detectTypes.includes('blur')">
-            <span class="model-display-label">{{ t('lq.blurThreshold') }}</span>
-            <el-select v-model="blurThreshold" :disabled="scanning || deleting" class="threshold-select">
+          <div class="config-item field-row" v-if="detectTypes.includes('blur')">
+            <span class="field-label">{{ t('lq.blurThreshold') }}</span>
+            <el-select v-model="blurThreshold" :disabled="scanning || deleting" class="form-control">
               <el-option
                 v-for="opt in BLUR_THRESHOLD_OPTIONS"
                 :key="opt.value"
@@ -41,9 +41,9 @@
           </div>
 
           <!-- 最小尺寸（仅勾选小尺寸时显示） -->
-          <div class="config-item threshold-item" v-if="detectTypes.includes('small')">
-            <span class="model-display-label">{{ t('lq.minDimension') }}</span>
-            <el-select v-model="minDimension" :disabled="scanning || deleting" class="threshold-select">
+          <div class="config-item field-row" v-if="detectTypes.includes('small')">
+            <span class="field-label">{{ t('lq.minDimension') }}</span>
+            <el-select v-model="minDimension" :disabled="scanning || deleting" class="form-control">
               <el-option
                 v-for="opt in MIN_DIMENSION_OPTIONS"
                 :key="opt.value"
@@ -56,34 +56,28 @@
       </div>
 
       <!-- 扫描进度 -->
-      <div class="progress-panel" v-if="scanning">
-        <div class="progress-header">
-          <span class="progress-title">{{ t('lq.scanning') }}</span>
-          <span class="progress-percent">{{ scanProgress.percentage.toFixed(1) }}%</span>
-        </div>
-        <el-progress :percentage="scanProgress.percentage" :stroke-width="12" :show-text="false" class="progress-bar" />
-        <div class="progress-stats">
-          <span>{{ t('lq.total') }} {{ scanProgress.total }}</span>
-          <span>{{ t('lq.scanned') }} {{ scanProgress.processed }}</span>
-        </div>
-        <div class="progress-current" v-if="scanProgress.current_item">
-          <span class="current-label">{{ t('lq.current') }}</span>
-          <span class="current-file">{{ scanProgress.current_item }}</span>
-        </div>
-      </div>
+      <ProgressPanel
+        v-if="scanning"
+        :title="t('lq.scanning')"
+        :percentage="scanProgress.percentage"
+        :stats="[
+          { text: `${t('lq.total')} ${scanProgress.total}` },
+          { text: `${t('lq.scanned')} ${scanProgress.processed}` },
+        ]"
+        :current-item="scanProgress.current_item"
+        :current-label="t('lq.current')"
+      />
 
       <!-- 删除进度 -->
-      <div class="progress-panel" v-if="deleting">
-        <div class="progress-header">
-          <span class="progress-title">{{ t('lq.deleting') }}</span>
-          <span class="progress-percent">{{ deleteProgress.percentage.toFixed(1) }}%</span>
-        </div>
-        <el-progress :percentage="deleteProgress.percentage" :stroke-width="12" :show-text="false" class="progress-bar" />
-        <div class="progress-stats">
-          <span>{{ t('lq.total') }} {{ deleteProgress.total }}</span>
-          <span>{{ t('lq.deleted') }} {{ deleteProgress.processed }}</span>
-        </div>
-      </div>
+      <ProgressPanel
+        v-if="deleting"
+        :title="t('lq.deleting')"
+        :percentage="deleteProgress.percentage"
+        :stats="[
+          { text: `${t('lq.total')} ${deleteProgress.total}` },
+          { text: `${t('lq.deleted')} ${deleteProgress.processed}` },
+        ]"
+      />
 
       <div class="action-bar">
         <el-button v-if="!scanning && !deleting" type="primary"
@@ -103,29 +97,7 @@
             {{ t('lq.liveFound', { n: liveResults.length }) }}
           </span>
         </div>
-        <div class="image-grid">
-          <div
-            v-for="img in liveResults"
-            :key="img.path"
-            class="image-card"
-            :class="{ selected: selectedImages.includes(img.path) }"
-            @click="toggleSelect(img.path)"
-          >
-            <div class="image-preview">
-              <LazyThumb :path="img.path" class="preview-thumb">
-                <div class="preview-placeholder">{{ img.name }}</div>
-              </LazyThumb>
-              <div class="select-overlay" v-if="selectedImages.includes(img.path)">
-                <SuccessFilled class="check-icon" />
-              </div>
-            </div>
-            <div class="image-info">
-              <span class="image-name clickable" @click.stop="openFile(img.path)" :title="img.path">{{ img.name }}</span>
-              <span class="image-variance" v-if="img.variance > 0">{{ t('lq.variance', { v: Math.round(img.variance) }) }}</span>
-              <span class="image-reason">{{ img.reason ? `[${img.reason}]` : '' }}</span>
-            </div>
-          </div>
-        </div>
+        <ImageSelectGrid v-model="selectedImages" :items="liveResults" @open="openFile" />
       </div>
 
       <div class="result-panel" v-if="!scanning && scanResult && scanResult.images.length > 0">
@@ -142,29 +114,7 @@
           </el-button>
         </div>
 
-        <div class="image-grid">
-          <div
-            v-for="img in scanResult.images"
-            :key="img.path"
-            class="image-card"
-            :class="{ selected: selectedImages.includes(img.path) }"
-            @click="toggleSelect(img.path)"
-          >
-            <div class="image-preview">
-              <LazyThumb :path="img.path" class="preview-thumb">
-                <div class="preview-placeholder">{{ img.name }}</div>
-              </LazyThumb>
-              <div class="select-overlay" v-if="selectedImages.includes(img.path)">
-                <SuccessFilled class="check-icon" />
-              </div>
-            </div>
-            <div class="image-info">
-              <span class="image-name clickable" @click.stop="openFile(img.path)" :title="img.path">{{ img.name }}</span>
-              <span class="image-variance" v-if="img.variance > 0">{{ t('lq.variance', { v: Math.round(img.variance) }) }}</span>
-              <span class="image-reason">{{ img.reason ? `[${img.reason}]` : '' }}</span>
-            </div>
-          </div>
-        </div>
+        <ImageSelectGrid v-model="selectedImages" :items="scanResult.images" @open="openFile" />
 
         <div class="batch-action" v-if="selectedImages.length > 0">
           <el-button type="danger" :disabled="deleting" @click="deleteSelected">
@@ -184,13 +134,14 @@
 import { ref, computed, inject, type Ref } from 'vue'
 import { ElNotification, ElMessageBox } from 'element-plus'
 import { invoke } from '@tauri-apps/api/core'
-import { SuccessFilled } from '@element-plus/icons-vue'
 import { t } from '@/i18n'
-import LazyThumb from '@/components/LazyThumb.vue'
+import ImageSelectGrid from '@/components/ImageSelectGrid.vue'
+import ProgressPanel from '@/components/ProgressPanel.vue'
 import { useFileOps } from '@/composables/useFileOps'
 import { useLog, type FileResult } from '@/composables/useLog'
 import { useBatchTask } from '@/composables/useBatchTask'
 import { useProgressListener } from '@/composables/useProgressListener'
+import { toMessage } from '@/utils/toMessage'
 import { TASK_EVENT, TASK_SCOPE } from '@/constants/tasks'
 import type { WorkDirectory, LowQualityImage, LowQualityScanResult, BatchOperationResult, TaskProgress } from '@/types'
 
@@ -229,8 +180,8 @@ const { running: scanning, progress: scanProgress, run: runScan, cancel } = useB
   initialProgress: () => ({ total: 0, processed: 0, current_item: undefined, percentage: 0 }),
 })
 
-const { running: deleting, progress: deleteProgress, run: runDelete } = useBatchTask<TaskProgress>({
-  scope: TASK_SCOPE.cleanup,
+const { running: deleting, progress: deleteProgress, run: runDelete, cancel: cancelDelete } = useBatchTask<TaskProgress>({
+  scope: TASK_SCOPE.cleanupDelete,
   event: TASK_EVENT.cleanupDeleteProgress,
   initialProgress: () => ({ total: selectedImages.value.length, processed: 0, current_item: undefined, percentage: 0 }),
 })
@@ -245,15 +196,6 @@ const allSelected = computed(() => {
     : false
 })
 
-function toggleSelect(path: string) {
-  const idx = selectedImages.value.indexOf(path)
-  if (idx >= 0) {
-    selectedImages.value.splice(idx, 1)
-  } else {
-    selectedImages.value.push(path)
-  }
-}
-
 function toggleSelectAll() {
   if (allSelected.value) {
     selectedImages.value = []
@@ -263,11 +205,13 @@ function toggleSelectAll() {
 }
 
 async function stopOperation() {
-  await cancel({
+  // 删除与扫描是两个独立任务作用域，需按当前状态取消对应那个，否则删除停不下来
+  const stop = deleting.value ? cancelDelete : cancel
+  await stop({
     title: t('lq.tip'),
     message: t('lq.stopping'),
     errorTitle: t('lq.error'),
-    failed: (e) => t('lq.stopFailed', { e: String(e) }),
+    failed: (e) => t('lq.stopFailed', { e: toMessage(e) }),
   })
 }
 
@@ -357,8 +301,8 @@ async function deleteSelected() {
     return await invoke<BatchOperationResult>('delete_low_quality_images_async', { files })
   }, {
     onSuccess: async (res) => {
-      const results: FileResult[] = res.results.map((r, index) => ({
-        source_path: files[index] || '',
+      const results: FileResult[] = res.results.map(r => ({
+        source_path: r.source_path || '',
         success: r.success,
         error: r.error,
       }))
@@ -402,22 +346,6 @@ async function deleteSelected() {
   margin-bottom: 4px;
 }
 
-.threshold-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.model-display-label {
-  font-size: 13px;
-  color: var(--text-secondary);
-  flex-shrink: 0;
-}
-
-.threshold-select {
-  width: 180px;
-}
-
 .checkbox-label {
   font-size: 13px;
   font-weight: 500;
@@ -436,112 +364,11 @@ async function deleteSelected() {
   margin-bottom: 12px;
 }
 
-.image-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 12px;
-}
-
-.image-card {
-  position: relative;
-  border-radius: 8px;
-  background: var(--panel-2);
-  padding: 8px;
-  cursor: pointer;
-  transition: all 0.15s;
-  border: 2px solid transparent;
-}
-
-.image-card:hover {
-  border-color: rgba(var(--primary-rgb), 0.3);
-}
-
-.image-card.selected {
-  border-color: var(--primary);
-}
-
-.image-preview {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--panel);
-}
-
-.preview-thumb {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.preview-placeholder {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  color: var(--text-muted);
-  text-align: center;
-  padding: 4px;
-}
-
-.select-overlay {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.check-icon {
-  color: white;
-  font-size: 12px;
-}
-
-.image-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 6px;
-}
-
-.image-name {
-  font-size: 12px;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.image-variance {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.image-reason {
-  font-size: 11px;
-  color: var(--primary);
-}
-
 .batch-action {
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
   padding-top: 16px;
   border-top: 1px solid var(--panel-2);
-}
-
-.empty-result {
-  padding: 48px 0;
-  text-align: center;
-  font-size: 14px;
-  color: var(--text-muted);
 }
 </style>

@@ -69,8 +69,8 @@ where
         min_dimension
     );
 
-    // 第一遍：统计图片文件总数（用于进度百分比）
-    let mut total_images = 0u64;
+    // 单遍遍历收集图片路径，避免同一目录走两遍导致 IO 翻倍
+    let mut image_paths: Vec<(String, String)> = Vec::new();
     for path_str in paths {
         let path = Path::new(path_str);
         if !path.exists() {
@@ -83,116 +83,98 @@ where
         {
             if let Ok(e) = entry.as_ref() {
                 if e.file_type().is_file() && is_image_path(&e.path().to_string_lossy()) {
-                    total_images += 1;
+                    image_paths.push((
+                        e.path().to_string_lossy().to_string(),
+                        e.file_name().to_string_lossy().to_string(),
+                    ));
                 }
             }
         }
     }
 
+    let total_images = image_paths.len() as u64;
     let mut processed = 0u64;
     let mut low_quality_images = Vec::new();
 
-    for path_str in paths {
-        let path = Path::new(path_str);
-        if !path.exists() {
+    for (file_path_str, file_name) in image_paths {
+        processed += 1;
+
+        let progress = TaskProgress {
+            total: total_images,
+            processed,
+            current_item: Some(file_name.clone()),
+            percentage: {
+                #[allow(clippy::cast_precision_loss)]
+                {
+                    // 解码/缩略图在进度上报之后进行，占 95%；扫描全部完成才发 100%
+                    if total_images > 0 {
+                        (processed as f64 / total_images as f64) * 95.0
+                    } else {
+                        0.0
+                    }
+                }
+            },
+        };
+        progress_callback(&progress);
+
+        crate::cancel::consume(token)?;
+
+        // 仅读取文件头获取尺寸（不解码像素），用于小尺寸/截图检测
+        let Ok((w, h)) = image::image_dimensions(&file_path_str) else {
             continue;
+        };
+        let Ok(metadata) = fs::metadata(&file_path_str) else {
+            continue;
+        };
+        let size = metadata.len();
+
+        // 1) 小尺寸检测
+        let mut detected_reason: Option<String> = if detect_small && (w < min_dimension || h < min_dimension) {
+            Some("small".to_string())
+        } else {
+            None
+        };
+
+        // 2) 截图检测
+        if detect_screenshot && detected_reason.is_none() && matches_screenshot_ratio(w, h) {
+            // 截图通常文件大小适中（100KB-20MB），排除 RAW 和极小缩略图
+            if size > 100_000 && size < 20_000_000 {
+                // 相机照片同样可能是 16:9 等比例，带相机信息的不当作截图
+                let has_camera = crate::metadata::read_exif(&file_path_str).ok().is_some_and(|e| {
+                    e.camera_make.is_some() || e.camera_model.is_some()
+                });
+                if !has_camera {
+                    detected_reason = Some("screenshot".to_string());
+                }
+            }
         }
 
-        for entry in walkdir::WalkDir::new(path)
-            .follow_links(false)
-            .into_iter()
-            .filter_entry(|e| !e.file_name().to_string_lossy().starts_with('.'))
-        {
-            let Ok(entry) = entry else { continue };
-            if !entry.file_type().is_file() {
-                continue;
-            }
-            let file_path = entry.path();
-            if !is_image_path(&file_path.to_string_lossy()) {
-                continue;
-            }
-
-            let file_name = entry.file_name().to_string_lossy().to_string();
-            let file_path_str = file_path.to_string_lossy().to_string();
-            processed += 1;
-
-            let progress = TaskProgress {
-                total: total_images,
-                processed,
-                current_item: Some(file_name.clone()),
-                percentage: {
-                    #[allow(clippy::cast_precision_loss)]
-                    {
-                        // 解码/缩略图在进度上报之后进行，占 95%；扫描全部完成才发 100%
-                        if total_images > 0 {
-                            (processed as f64 / total_images as f64) * 95.0
-                        } else {
-                            0.0
-                        }
+        // 3) 模糊检测（拉普拉斯方差内部缩放到 512×512）
+        let mut blur_variance = 0.0;
+        if detect_blur && detected_reason.is_none() {
+            if let Ok(img) = image_util::load_image_limited(&file_path_str, 512) {
+                match duplicates::laplacian_variance_from_image(&img) {
+                    variance if variance < variance_threshold => {
+                        detected_reason = Some("blur".to_string());
+                        blur_variance = variance;
                     }
-                },
-            };
-            progress_callback(&progress);
-
-            crate::cancel::consume(token)?;
-
-            // 仅读取文件头获取尺寸（不解码像素），用于小尺寸/截图检测
-            let Ok((w, h)) = image::image_dimensions(file_path) else {
-                continue;
-            };
-            let Ok(metadata) = fs::metadata(file_path) else {
-                continue;
-            };
-            let size = metadata.len();
-
-            // 1) 小尺寸检测
-            let mut detected_reason: Option<String> = if detect_small && (w < min_dimension || h < min_dimension) {
-                Some("small".to_string())
-            } else {
-                None
-            };
-
-            // 2) 截图检测
-            if detect_screenshot && detected_reason.is_none() && matches_screenshot_ratio(w, h) {
-                // 截图通常文件大小适中（100KB-20MB），排除 RAW 和极小缩略图
-                if size > 100_000 && size < 20_000_000 {
-                    // 相机照片同样可能是 16:9 等比例，带相机信息的不当作截图
-                    let has_camera = crate::metadata::read_exif(&file_path_str).ok().is_some_and(|e| {
-                        e.camera_make.is_some() || e.camera_model.is_some()
-                    });
-                    if !has_camera {
-                        detected_reason = Some("screenshot".to_string());
-                    }
+                    variance => blur_variance = variance,
                 }
             }
+        }
 
-            // 3) 模糊检测（拉普拉斯方差内部缩放到 512×512）
-            let mut blur_variance = 0.0;
-            if detect_blur && detected_reason.is_none() {
-                if let Ok(img) = image_util::load_image_limited(&file_path_str, 512) {
-                    match duplicates::laplacian_variance_from_image(&img) {
-                        variance if variance < variance_threshold => {
-                            detected_reason = Some("blur".to_string());
-                            blur_variance = variance;
-                        }
-                        variance => blur_variance = variance,
-                    }
-                }
-            }
+        // 4) 闭眼检测（ponytail: 预留，需 YuNet + 眼部关键点）
 
-            // 4) 闭眼检测（ponytail: 预留，需 YuNet + 眼部关键点）
-
-            if let Some(reason) = detected_reason {
-                let detected = LowQualityImage {
-                    path: file_path_str,
-                    name: file_name,
-                    size,
-                    variance: if reason == "blur" { blur_variance } else { 0.0 },
-                    reason: Some(reason),
-                };
-                result_callback(&detected);
-                low_quality_images.push(detected);
-            }
+        if let Some(reason) = detected_reason {
+            let detected = LowQualityImage {
+                path: file_path_str,
+                name: file_name,
+                size,
+                variance: if reason == "blur" { blur_variance } else { 0.0 },
+                reason: Some(reason),
+            };
+            result_callback(&detected);
+            low_quality_images.push(detected);
         }
     }
 
@@ -257,6 +239,7 @@ where
                 success: false,
                 message: None,
                 error: Some("文件不存在或不是文件".to_string()),
+                source_path: Some(path_str.clone()),
             });
             fail_count += 1;
             continue;
@@ -273,6 +256,7 @@ where
                     success: true,
                     message: Some(format!("已移至回收站: {path_str}")),
                     error: None,
+                    source_path: Some(path_str.clone()),
                 });
                 success_count += 1;
             }
@@ -282,6 +266,7 @@ where
                     success: false,
                     message: None,
                     error: Some(format!("移至回收站失败: {e}")),
+                    source_path: Some(path_str.clone()),
                 });
                 fail_count += 1;
             }

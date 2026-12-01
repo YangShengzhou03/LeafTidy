@@ -54,15 +54,10 @@ const dirStats = inject<Ref<DirectoryStats | null>>('dirStats')!
 const layout = inject<Ref<LayoutState>>('layout')!
 const chartContainer = ref<HTMLElement | null>(null)
 let chartInstance: echarts.ECharts | null = null
-let themeObserver: MutationObserver | null = null
 
 const { formatSize } = useFileOps()
 
 const CHART_COLORS = ['#3A86FF', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#06B6D4', '#84CC16']
-
-function isDarkTheme() {
-  return document.documentElement.dataset.theme === 'dark'
-}
 
 function buildChartOption() {
   if (!dirStats.value) return null
@@ -71,7 +66,6 @@ function buildChartOption() {
     name: type.toUpperCase(),
     value: count,
   }))
-  const dark = isDarkTheme()
   return {
     backgroundColor: 'transparent',
     tooltip: {
@@ -82,7 +76,7 @@ function buildChartOption() {
       orient: 'horizontal',
       bottom: 0,
       left: 'center',
-      textStyle: { color: dark ? '#C8D0DC' : '#64748B', fontSize: 11 },
+      textStyle: { color: '#C8D0DC', fontSize: 11 },
       itemWidth: 12,
       itemHeight: 12,
       itemGap: 12,
@@ -95,12 +89,12 @@ function buildChartOption() {
         avoidLabelOverlap: false,
         itemStyle: {
           borderRadius: 4,
-          borderColor: dark ? '#1F2023' : '#FFFFFF',
+          borderColor: '#1F2023',
           borderWidth: 2,
         },
         label: { show: false },
         emphasis: {
-          label: { show: true, fontSize: 12, fontWeight: 'bold', color: dark ? '#E0E6ED' : '#1E293B' },
+          label: { show: true, fontSize: 12, fontWeight: 'bold', color: '#E0E6ED' },
         },
         labelLine: { show: false },
         data,
@@ -139,15 +133,10 @@ onMounted(() => {
     nextTick(() => initChart())
   }
   window.addEventListener('resize', handleResize)
-  // 主题切换会改变图表文字/描边颜色，必须重建 option
-  themeObserver = new MutationObserver(() => nextTick(() => initChart()))
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 })
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
-  themeObserver?.disconnect()
-  themeObserver = null
   disposeChart()
 })
 

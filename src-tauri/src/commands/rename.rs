@@ -27,9 +27,13 @@ pub async fn batch_rename_async(
 
     let task_app = app.clone();
     let result = run_batch_task(scope::RENAME, move |token| {
-        crate::rename::batch_rename_with_progress(token, &paths, &target_dir, &rule, |progress| {
-            let _ = task_app.emit(event::RENAME_PROGRESS, progress);
-        })
+        crate::rename::batch_rename_with_progress(
+            token,
+            &paths,
+            &target_dir,
+            &rule,
+            crate::tasks::throttled_emit(task_app, event::RENAME_PROGRESS),
+        )
     })
     .await;
 

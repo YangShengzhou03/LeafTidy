@@ -1,4 +1,4 @@
-use crate::models::{ArchiveGroup, BatchOperationResult, OperationResult, Person, PersonGroup, TaskProgress};
+use crate::models::{ArchiveGroup, BatchOperationResult, OperationResult, Person, PersonGroup};
 use crate::tasks::{event, scope};
 
 use super::{acquire_classify_lock, run_batch_task, ClassifyLockGuard};
@@ -16,8 +16,6 @@ pub async fn face_cluster_async(
     app: tauri::AppHandle,
     paths: Vec<String>,
 ) -> Result<Vec<PersonGroup>, String> {
-    use tauri::Emitter;
-
     // ONNX Runtime 不支持并发会话
     if !acquire_classify_lock() {
         log::warn!("[人脸聚类] 拒绝启动：已有任务在运行");
@@ -34,9 +32,7 @@ pub async fn face_cluster_async(
     let result = run_batch_task(scope::FACES, move |token| {
         crate::faces::run_face_cluster(
             &paths,
-            |progress: &TaskProgress| {
-                let _ = progress_app.emit(event::FACE_CLUSTER_PROGRESS, progress);
-            },
+            crate::tasks::throttled_emit(progress_app, event::FACE_CLUSTER_PROGRESS),
             token,
         )
     })
@@ -171,11 +167,12 @@ fn archive_by_person_sync(
         if let Err(e) = std::fs::create_dir_all(&dir) {
             // 单个分组目录创建失败不应中止整个归档批次
             log::error!("创建归档目录失败 {}: {e}", dir.display());
-            for _ in &group.paths {
+            for path_str in &group.paths {
                 results.push(OperationResult {
                     success: false,
                     message: None,
                     error: Some(format!("创建目录失败: {e}")),
+                    source_path: Some(path_str.clone()),
                 });
             }
             continue;
@@ -189,6 +186,7 @@ fn archive_by_person_sync(
                     success: false,
                     message: None,
                     error: Some(format!("非法或不存在源文件: {path_str}")),
+                    source_path: Some(path_str.clone()),
                 });
                 continue;
             }
@@ -201,7 +199,7 @@ fn archive_by_person_sync(
                 Ok(size) => {
                     success_count += 1;
                     total_size += size;
-                    results.push(OperationResult { success: true, message: None, error: None });
+                    results.push(OperationResult { success: true, message: None, error: None, source_path: Some(path_str.clone()) });
                 }
                 Err(e) => {
                     log::error!("归档复制失败 {path_str}: {e}");
@@ -209,6 +207,7 @@ fn archive_by_person_sync(
                         success: false,
                         message: None,
                         error: Some(e.to_string()),
+                        source_path: Some(path_str.clone()),
                     });
                 }
             }

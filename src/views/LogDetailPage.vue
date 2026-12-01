@@ -3,7 +3,6 @@
     <div class="page-header">
       <span class="page-title">{{ currentLogDate }} ({{ entries.length }} {{ t('logs.detail.count') }})</span>
       <div class="header-actions">
-        <el-button @click="copyAllLogs" :disabled="entries.length === 0">{{ t('logs.action.copy') }}</el-button>
         <el-button @click="saveLogs" :disabled="entries.length === 0" type="primary">{{ t('logs.action.save') }}</el-button>
       </div>
     </div>
@@ -18,6 +17,9 @@ import { ElNotification } from 'element-plus'
 import { t } from '@/i18n'
 import { useLog } from '@/composables/useLog'
 import { useFileOps } from '@/composables/useFileOps'
+import { toMessage } from '@/utils/toMessage'
+import { invoke } from '@tauri-apps/api/core'
+import { save } from '@tauri-apps/plugin-dialog'
 import type { LogEntry } from '@/types'
 
 const currentLogDate = inject<Ref<string>>('currentLogDate')!
@@ -53,20 +55,28 @@ watch(currentLogDate, async (date) => {
   }
 }, { immediate: true })
 
-function copyAllLogs() {
-  navigator.clipboard.writeText(logText.value).then(() => {
-    ElNotification({ type: 'success', title: t('logs.status.success'), message: t('logs.copiedAll'), duration: 1500 })
-  }).catch((e) => {
-    ElNotification({ type: 'error', title: t('logs.status.failed'), message: String(e) })
-  })
-}
-
-function saveLogs() {
+async function saveLogs() {
+  const fileName = `leaf-tidy-log-${currentLogDate.value}.txt`
+  // Tauri 环境走原生「另存为」对话框；浏览器预览降级为直接下载
+  if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) {
+    try {
+      const target = await save({
+        defaultPath: fileName,
+        filters: [{ name: '文本文件', extensions: ['txt'] }],
+      })
+      if (!target) return
+      await invoke('export_logs_to_file', { path: target, content: logText.value })
+      ElNotification({ type: 'success', title: t('logs.title'), message: t('logs.saved'), duration: 1500 })
+    } catch (e) {
+      ElNotification({ type: 'error', title: t('logs.title'), message: toMessage(e) })
+    }
+    return
+  }
   const blob = new Blob([logText.value], { type: 'text/plain;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `leaf-tidy-log-${currentLogDate.value}.txt`
+  a.download = fileName
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)
@@ -93,11 +103,6 @@ function saveLogs() {
 .page-title {
   font-size: 13px;
   color: var(--text-secondary);
-}
-
-.header-actions {
-  display: flex;
-  gap: 8px;
 }
 
 .log-content {

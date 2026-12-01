@@ -8,7 +8,7 @@
       <div class="config-panel">
         <div class="config-item">
           <label>{{ t('organize.timeSourceLabel') }}</label>
-          <el-select v-model="timeSource" :placeholder="t('organize.timeSourcePlaceholder')" style="width: 150px">
+          <el-select v-model="timeSource" :placeholder="t('organize.timeSourcePlaceholder')" class="form-control">
             <el-option :label="t('organize.timeSource.modified')" value="modified" />
             <el-option :label="t('organize.timeSource.created')" value="created" />
             <el-option :label="t('organize.timeSource.taken')" value="taken" />
@@ -51,23 +51,19 @@
       </div>
 
       <!-- 进度显示区域 -->
-      <div class="progress-panel" v-if="organizing">
-        <div class="progress-header">
-          <span class="progress-title">{{ t('organize.progress.title') }}</span>
-          <span class="progress-percent">{{ progress.percentage.toFixed(1) }}%</span>
-        </div>
-        <el-progress :percentage="progress.percentage" :stroke-width="12" :show-text="false" class="progress-bar" />
-        <div class="progress-stats">
-          <span>{{ t('organize.progress.total', { n: progress.total }) }}</span>
-          <span>{{ t('organize.progress.processed', { n: progress.processed }) }}</span>
-          <span style="color: var(--success);">{{ t('organize.progress.success', { n: progress.success_count }) }}</span>
-          <span style="color: var(--danger);">{{ t('organize.progress.fail', { n: progress.fail_count }) }}</span>
-        </div>
-        <div class="progress-current" v-if="progress.current_file">
-          <span class="current-label">{{ t('organize.progress.current') }}</span>
-          <span class="current-file">{{ progress.current_file }}</span>
-        </div>
-      </div>
+      <ProgressPanel
+        v-if="organizing"
+        :title="t('organize.progress.title')"
+        :percentage="progress.percentage"
+        :stats="[
+          { text: t('organize.progress.total', { n: progress.total }) },
+          { text: t('organize.progress.processed', { n: progress.processed }) },
+          { text: t('organize.progress.success', { n: progress.success_count }), type: 'success' },
+          { text: t('organize.progress.fail', { n: progress.fail_count }), type: 'danger' },
+        ]"
+        :current-item="progress.current_file"
+        :current-label="t('organize.progress.current')"
+      />
 
       <div class="action-bar">
         <el-button v-if="!organizing" type="primary" @click="startOrganize" :disabled="!canOrganize || isProcessing">
@@ -93,7 +89,7 @@
             <span>{{ t('organize.result.failCount', { n: failCount }) }}</span>
           </div>
           <div class="result-list">
-            <div v-for="result in failResults" :key="result.source_path" class="result-item fail">
+            <div v-for="result in failResults" :key="result.source_path" class="result-item error">
               <el-icon>
                 <CircleCloseFilled />
               </el-icon>
@@ -131,13 +127,15 @@
 
 <script setup lang="ts">
 import { ref, computed, inject, watch, type Ref, onMounted, onUnmounted } from 'vue'
-import { ElNotification } from 'element-plus'
+import { ElNotification, ElMessageBox } from 'element-plus'
 import { invoke } from '@tauri-apps/api/core'
 import { FolderOpened, Close, SuccessFilled, CircleCloseFilled, Calendar, Clock, MapLocation, Camera, VideoCamera, Files, Coin, Location, Document } from '@element-plus/icons-vue'
 import { useFileOps } from '@/composables/useFileOps'
 import { useOperationResults } from '@/composables/useOperationResults'
+import ProgressPanel from '@/components/ProgressPanel.vue'
 import { useLog, type OrganizeLogOptions } from '@/composables/useLog'
 import { useBatchTask } from '@/composables/useBatchTask'
+import { toMessage } from '@/utils/toMessage'
 import { TASK_EVENT, TASK_SCOPE } from '@/constants/tasks'
 import { t } from '@/i18n'
 import type { WorkDirectory, OrganizeResult, OrganizeProgress } from '@/types'
@@ -263,13 +261,23 @@ async function stopOrganize() {
     title: t('organize.tipTitle'),
     message: t('organize.notify.stopping'),
     errorTitle: t('organize.errorTitle'),
-    failed: (e) => t('organize.notify.stopFailed', { msg: String(e) }),
+    failed: (e) => t('organize.notify.stopFailed', { msg: toMessage(e) }),
   })
 }
 
 async function startOrganize() {
   if (!canOrganize.value) {
     ElNotification({ type: 'warning', title: t('organize.warnTitle'), message: t('organize.notify.missingConfig') })
+    return
+  }
+
+  try {
+    await ElMessageBox.confirm(t('organize.confirm.message'), t('organize.confirm.title'), {
+      type: 'warning',
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel'),
+    })
+  } catch {
     return
   }
 
@@ -322,80 +330,7 @@ async function startOrganize() {
 
 <style scoped>
 /* Page-specific overrides (shared styles in components.css) */
-.result-list {
-  gap: 6px;
-  max-height: 200px;
-}
-
-.result-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: var(--panel-2);
-  border-radius: 6px;
-}
-
-.result-item .el-icon {
-  font-size: 14px;
-  flex-shrink: 0;
-}
-
-.result-item.success .el-icon {
-  color: var(--success);
-}
-
-.result-item.fail .el-icon {
-  color: var(--danger);
-}
-
 .result-name {
-  font-size: 12px;
-  color: var(--text);
   max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.result-name.clickable {
-  cursor: pointer;
-  transition: color 0.15s;
-}
-
-.result-name.clickable:hover {
-  color: var(--primary);
-}
-
-.result-arrow {
-  font-size: 12px;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.result-target {
-  font-size: 12px;
-  color: var(--primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
-}
-
-.result-target.clickable {
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-
-.result-target.clickable:hover {
-  opacity: 0.7;
-}
-
-.result-item .result-error-inline {
-  font-size: 12px;
-  color: var(--danger);
-  flex-shrink: 0;
-  margin-left: auto;
 }
 </style>

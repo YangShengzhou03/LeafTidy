@@ -195,46 +195,7 @@ useConfetti()
   padding: 24px;
 }
 
-.page-title {
-  font-size: 20px;
-  font-weight: 500;
-  color: var(--text);
-  margin: 0 0 8px 0;
-  text-align: center;
-}
-
-.page-meta {
-  font-size: 12px;
-  color: var(--text-muted);
-  text-align: center;
-  margin-bottom: 28px;
-}
-
 .policy-section {
   margin-bottom: 24px;
-}
-
-.section-title {
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--text);
-  margin-bottom: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--panel-2);
-}
-
-.section-content {
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.8;
-}
-
-.section-content p {
-  margin-bottom: 12px;
-}
-
-.section-content strong {
-  color: var(--text);
-  font-weight: 600;
 }
 </style>

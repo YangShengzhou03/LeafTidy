@@ -62,9 +62,7 @@ pub async fn classify_images_async(
             &rule,
             &output_dir,
             |_log_msg: &str| {},
-            |progress: &ClassifyProgress| {
-                let _ = progress_app.emit(event::CLASSIFY_PROGRESS, progress);
-            },
+            crate::tasks::throttled_classify_emit(progress_app, event::CLASSIFY_PROGRESS),
             token,
         )
     })

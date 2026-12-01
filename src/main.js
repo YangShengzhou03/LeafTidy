@@ -1,42 +1,29 @@
 import { createApp } from 'vue'
-import { invoke } from '@tauri-apps/api/core'
 import ElementPlus from 'element-plus'
 import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
 import zhTw from 'element-plus/dist/locale/zh-tw.mjs'
 import en from 'element-plus/dist/locale/en.mjs'
 import App from './App.vue'
-import { loadSettings, resolveTheme } from './utils/settings'
+import { loadSettings } from './utils/settings'
+import { reportFrontendError } from './utils/frontendLog'
 import 'element-plus/dist/index.css'
-import './styles/theme.css'
+// EP 内置暗色变量主题：html.dark 上提供完整 --el-* 变量集，components.css 再映射品牌色
+import 'element-plus/theme-chalk/dark/css-vars.css'
 import './styles/components.css'
 
-// 渲染前应用主题与语言，避免首帧闪烁；默认浅色、简体中文
+// 渲染前读取语言，避免首帧闪烁；默认简体中文
 let saved = {}
 try {
   saved = JSON.parse(localStorage.getItem('leaf-tidy-settings') || '{}')
 } catch (e) {
   saved = {}
 }
-document.documentElement.dataset.theme = resolveTheme(saved.theme)
-
-// 跟随系统主题：操作系统切换深浅色时实时联动（仅在 system 模式下生效）
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-  if (loadSettings().theme === 'system') {
-    document.documentElement.dataset.theme = resolveTheme('system')
-  }
-})
 
 const epLocales = { 'zh-CN': zhCn, 'zh-TW': zhTw, 'en': en }
 const lang = saved.language in epLocales ? saved.language : 'zh-CN'
 document.documentElement.lang = lang
 
 const app = createApp(App)
-
-// 前端异常写入审计日志，生产构建 drop_console 后仍可追溯
-function reportFrontendError(kind, err) {
-  const detail = (err && (err.stack || err.message)) || String(err)
-  invoke('write_event', { action: `${kind}: ${detail}`.slice(0, 500), size: 0 }).catch(() => {})
-}
 
 // 全局错误处理 —— 防止未捕获异常导致白屏
 app.config.errorHandler = (err, instance, info) => {

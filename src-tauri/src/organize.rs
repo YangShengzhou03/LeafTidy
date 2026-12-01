@@ -10,6 +10,11 @@ use crate::fs_util::{
 };
 use crate::metadata;
 use crate::models::{ExifInfo, GpsLocation, OrganizeMetadata, OrganizeProgress, OrganizeResult, OrganizeRule};
+use rayon::prelude::*;
+
+/// 元数据预取的分块大小：每块并行计算 read_exif + 反地理编码，
+/// 与主线程的移动串行 IO 重叠，同时限制内存占用。
+const METADATA_CHUNK_SIZE: usize = 64;
 
 /// `collect_file_metadata` 返回值，包含解析好的元数据和原始 EXIF/GPS，
 /// 供 `build_target_path` 复用，避免重复读取文件。
@@ -84,37 +89,59 @@ where
     let mut success_count = 0u64;
     let mut fail_count = 0u64;
 
-    for file_path in &file_entries {
+    // 元数据（read_exif + 反地理编码）由预取线程并行计算，与主线程的移动重叠；
+    // 移动保持串行，避免同名冲突与顺序语义被并发打乱。
+    let entries = std::sync::Arc::new(file_entries);
+    let (tx, rx) = std::sync::mpsc::channel::<Vec<Result<FileMetadata, String>>>();
+    {
+        let entries = std::sync::Arc::clone(&entries);
+        std::thread::spawn(move || {
+            for chunk in entries.chunks(METADATA_CHUNK_SIZE) {
+                let metas: Vec<Result<FileMetadata, String>> = chunk
+                    .par_iter()
+                    .map(|p| collect_file_metadata(p))
+                    .collect();
+                if tx.send(metas).is_err() {
+                    break;
+                }
+            }
+        });
+    }
+    let mut meta_iter = rx.iter().flat_map(Vec::into_iter);
+
+    for file_path in entries.iter() {
         let file_path_str = file_path.to_string_lossy().to_string();
         let file_name = file_path
             .file_name()
             .map_or_else(|| file_path_str.clone(), |n| n.to_string_lossy().to_string());
 
-            let progress = OrganizeProgress {
-                total: total_files,
-                processed,
-                success_count,
-                fail_count,
-                current_file: Some(file_name.clone()),
-                percentage: {
-                    // ponytail: 有意截断，值域由调用方保证；如需严格检查改用 try_from
-                    #[allow(clippy::cast_precision_loss)]
-                    {
-                        if total_files > 0 {
-                            (processed as f64 / total_files as f64) * 100.0
-                        } else {
-                            0.0
-                        }
+        let progress = OrganizeProgress {
+            total: total_files,
+            processed,
+            success_count,
+            fail_count,
+            current_file: Some(file_name.clone()),
+            percentage: {
+                // ponytail: 有意截断，值域由调用方保证；如需严格检查改用 try_from
+                #[allow(clippy::cast_precision_loss)]
+                {
+                    if total_files > 0 {
+                        (processed as f64 / total_files as f64) * 100.0
+                    } else {
+                        0.0
                     }
-                },
-            };
-            progress_callback(&progress);
+                }
+            },
+        };
+        progress_callback(&progress);
 
-            cancel::consume(token)?;
+        cancel::consume(token)?;
 
-            let start_time = std::time::Instant::now();
-            let Ok(meta) = collect_file_metadata(file_path) else {
-                log::error!("获取文件元数据失败 {file_path_str}");
+        let start_time = std::time::Instant::now();
+        let meta = match meta_iter.next() {
+            Some(Ok(meta)) => meta,
+            Some(Err(e)) => {
+                log::error!("获取文件元数据失败 {file_path_str}: {e}");
                 let elapsed_ms = elapsed_millis(start_time);
                 results.push(OrganizeResult {
                     source_path: file_path_str.clone(),
@@ -127,79 +154,82 @@ where
                 processed += 1;
                 fail_count += 1;
                 continue;
-            };
-
-            let target_subpath = match build_target_path(file_path, target_path, rule, &meta) {
-                Ok(p) => p,
-                Err(e) => {
-                    log::error!("构建目标路径失败 {file_path_str}: {e}");
-                    let elapsed_ms = elapsed_millis(start_time);
-                    results.push(OrganizeResult {
-                        source_path: file_path_str,
-                        target_path: String::new(),
-                        success: false,
-                        error: Some(e),
-                        metadata: meta.organize,
-                        process_time_ms: Some(elapsed_ms),
-                    });
-                    processed += 1;
-                    fail_count += 1;
-                    continue;
-                }
-            };
-
-            if let Some(parent) = target_subpath.parent() {
-                if let Err(e) = fs::create_dir_all(parent) {
-                    log::error!("创建目标子目录失败 {}: {e}", parent.display());
-                    let elapsed_ms = elapsed_millis(start_time);
-                    results.push(OrganizeResult {
-                        source_path: file_path_str,
-                        target_path: target_subpath.to_string_lossy().to_string(),
-                        success: false,
-                        error: Some(format!("创建目录失败: {e}")),
-                        metadata: meta.organize,
-                        process_time_ms: Some(elapsed_ms),
-                    });
-                    processed += 1;
-                    fail_count += 1;
-                    continue;
-                }
             }
+            // 预取线程异常退出（未发送全部块），直接终止避免把剩余文件误报为单个失败
+            None => return Err("元数据预取线程异常退出".to_string()),
+        };
 
-            let target_path_str = target_subpath.to_string_lossy().to_string();
-            let op_result = crate::fs_util::move_file(file_path, &target_subpath)
-                .map_err(|e| format!("移动文件失败: {e}"));
-
-            let elapsed_ms = elapsed_millis(start_time);
-
-            match op_result {
-                Ok(()) => {
-                    log::debug!("移动: {file_path_str} -> {target_path_str}");
-                    results.push(OrganizeResult {
-                        source_path: file_path_str,
-                        target_path: target_path_str,
-                        success: true,
-                        error: None,
-                        metadata: meta.organize,
-                        process_time_ms: Some(elapsed_ms),
-                    });
-                    success_count += 1;
-                }
-                Err(e) => {
-                    log::error!("移动失败 {file_path_str} -> {target_path_str}: {e}");
-                    results.push(OrganizeResult {
-                        source_path: file_path_str,
-                        target_path: target_path_str,
-                        success: false,
-                        error: Some(e),
-                        metadata: meta.organize,
-                        process_time_ms: Some(elapsed_ms),
-                    });
-                    fail_count += 1;
-                }
+        let target_subpath = match build_target_path(file_path, target_path, rule, &meta) {
+            Ok(p) => p,
+            Err(e) => {
+                log::error!("构建目标路径失败 {file_path_str}: {e}");
+                let elapsed_ms = elapsed_millis(start_time);
+                results.push(OrganizeResult {
+                    source_path: file_path_str,
+                    target_path: String::new(),
+                    success: false,
+                    error: Some(e),
+                    metadata: meta.organize,
+                    process_time_ms: Some(elapsed_ms),
+                });
+                processed += 1;
+                fail_count += 1;
+                continue;
             }
+        };
 
-            processed += 1;
+        if let Some(parent) = target_subpath.parent() {
+            if let Err(e) = fs::create_dir_all(parent) {
+                log::error!("创建目标子目录失败 {}: {e}", parent.display());
+                let elapsed_ms = elapsed_millis(start_time);
+                results.push(OrganizeResult {
+                    source_path: file_path_str,
+                    target_path: target_subpath.to_string_lossy().to_string(),
+                    success: false,
+                    error: Some(format!("创建目录失败: {e}")),
+                    metadata: meta.organize,
+                    process_time_ms: Some(elapsed_ms),
+                });
+                processed += 1;
+                fail_count += 1;
+                continue;
+            }
+        }
+
+        let target_path_str = target_subpath.to_string_lossy().to_string();
+        let op_result = crate::fs_util::move_file(file_path, &target_subpath)
+            .map_err(|e| format!("移动文件失败: {e}"));
+
+        let elapsed_ms = elapsed_millis(start_time);
+
+        match op_result {
+            Ok(()) => {
+                log::debug!("移动: {file_path_str} -> {target_path_str}");
+                results.push(OrganizeResult {
+                    source_path: file_path_str,
+                    target_path: target_path_str,
+                    success: true,
+                    error: None,
+                    metadata: meta.organize,
+                    process_time_ms: Some(elapsed_ms),
+                });
+                success_count += 1;
+            }
+            Err(e) => {
+                log::error!("移动失败 {file_path_str} -> {target_path_str}: {e}");
+                results.push(OrganizeResult {
+                    source_path: file_path_str,
+                    target_path: target_path_str,
+                    success: false,
+                    error: Some(e),
+                    metadata: meta.organize,
+                    process_time_ms: Some(elapsed_ms),
+                });
+                fail_count += 1;
+            }
+        }
+
+        processed += 1;
         }
 
     log::info!("文件整理完成: 成功 {success_count}, 失败 {fail_count}, 总文件 {total_files}");

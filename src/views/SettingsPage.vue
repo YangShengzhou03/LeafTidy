@@ -4,16 +4,8 @@
       <div class="settings-group">
         <div class="group-title">{{ t('settings.group.appearance') }}</div>
         <div class="setting-item">
-          <span class="setting-label">{{ t('settings.themeMode') }}</span>
-          <el-select :model-value="theme" class="setting-input" @change="onThemeChange">
-            <el-option :label="t('settings.theme.system')" value="system" />
-            <el-option :label="t('settings.theme.light')" value="light" />
-            <el-option :label="t('settings.theme.dark')" value="dark" />
-          </el-select>
-        </div>
-        <div class="setting-item">
           <span class="setting-label">{{ t('settings.language') }}</span>
-          <el-select v-model="language" class="setting-input">
+          <el-select v-model="language" class="form-control">
             <el-option :label="t('settings.lang.zhCN')" value="zh-CN" />
             <el-option :label="t('settings.lang.zhTW')" value="zh-TW" />
             <el-option :label="t('settings.lang.en')" value="en" />
@@ -21,7 +13,7 @@
         </div>
         <div class="setting-item">
           <span class="setting-label">{{ t('settings.closeAction.label') }}</span>
-          <el-select v-model="closeAction" class="setting-input">
+          <el-select v-model="closeAction" class="form-control">
             <el-option :label="t('settings.closeAction.exit')" value="exit" />
             <el-option :label="t('settings.closeAction.minimize')" value="minimize" />
             <el-option :label="t('settings.closeAction.tray')" value="tray" />
@@ -127,7 +119,7 @@
         <div class="group-title">{{ t('settings.group.log') }}</div>
         <div class="setting-item">
           <span class="setting-label">{{ t('settings.logRetention') }}</span>
-          <el-select v-model="logRetentionDays" class="setting-input" @change="saveLogRetention">
+          <el-select v-model="logRetentionDays" class="form-control" @change="saveLogRetention">
             <el-option :label="t('settings.days', { n: 7 })" :value="7" />
             <el-option :label="t('settings.days', { n: 14 })" :value="14" />
             <el-option :label="t('settings.days', { n: 30 })" :value="30" />
@@ -169,7 +161,7 @@
 
     <!-- 添加模型对话框 -->
     <el-dialog v-model="showAddModelDialog" :title="t('settings.ai.addModelTitle')" width="480px">
-      <el-form label-width="80px">
+      <el-form label-width="100px">
         <el-form-item :label="t('settings.ai.modelName')">
           <el-input v-model="newModelName" :placeholder="t('settings.ai.modelNamePlaceholder')" />
         </el-form-item>
@@ -196,58 +188,16 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { ElNotification, ElMessageBox } from 'element-plus'
 import type { FunctionPanel, ModelDefinition, SMBShareInfo } from '@/types'
 import { t, setLanguage, locale } from '@/i18n'
+import type { Locale } from '@/i18n/types'
 import { APP_VERSION, GITHUB_URL } from '@/utils/appInfo'
-import { loadSettings, saveSettings, resolveTheme, type ThemeMode } from '@/utils/settings'
+import { loadSettings, saveSettings } from '@/utils/settings'
+import { toMessage } from '@/utils/toMessage'
 
 const activePanel = inject<Ref<FunctionPanel>>('activePanel')
 
-const THEME_MODES: ThemeMode[] = ['light', 'dark', 'system']
-const savedTheme = loadSettings().theme
-const theme = ref<ThemeMode>(THEME_MODES.includes(savedTheme as ThemeMode) ? savedTheme as ThemeMode : 'system')
-
-watch(theme, (val) => {
-  document.documentElement.dataset.theme = resolveTheme(val)
-  saveSettings({ theme: val })
-})
-
-// ===== 主题切换圆形扩散过渡（View Transitions API）=====
-// 浏览器先对旧/新主题各拍一张快照，再用圆形 clip-path 从点击处展开。
-// 快照式切换是原子的，不会出现整屏纯色的中间帧，杜绝白/黑闪屏。
-
-function onThemeChange(val: ThemeMode) {
-  if (val === theme.value) return
-
-  const apply = () => {
-    document.documentElement.dataset.theme = resolveTheme(val)
-    theme.value = val // watcher 只负责 saveSettings 持久化
-  }
-
-  // 不支持 View Transitions 或系统开启"减少动态效果"时直接切换
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
-  if (typeof doc.startViewTransition !== 'function' ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    apply()
-    return
-  }
-
-  // 下拉选择没有指针坐标，从窗口中心展开
-  const x = window.innerWidth / 2
-  const y = window.innerHeight / 2
-
-  // 取到最远角落的距离作为半径，留 10% 余量确保完全覆盖
-  const radius = Math.ceil(
-    Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)) * 1.1,
-  )
-  const root = document.documentElement
-  root.style.setProperty('--theme-reveal-x', `${x}px`)
-  root.style.setProperty('--theme-reveal-y', `${y}px`)
-  root.style.setProperty('--theme-reveal-r', `${radius}px`)
-  doc.startViewTransition(apply)
-}
-
 const language = computed({
   get: () => locale.value,
-  set: (val: any) => setLanguage(val),
+  set: (val: Locale) => setLanguage(val),
 })
 
 const copyrightYear = new Date().getFullYear()
@@ -263,7 +213,7 @@ async function openGithub() {
   try {
     await invoke('open_url', { url: GITHUB_URL })
   } catch (e) {
-    ElNotification({ type: 'error', title: t('common.error'), message: t('app.openUrlFailed', { msg: String(e) }) })
+    ElNotification({ type: 'error', title: t('common.error'), message: t('app.openUrlFailed', { msg: toMessage(e) }) })
   }
 }
 
@@ -293,8 +243,8 @@ async function disconnectShare(share: SMBShareInfo) {
     await invoke('smb_disconnect', { uncPath: share.unc_path })
     ElNotification({ type: 'success', title: t('common.success'), message: t('home.smb.disconnectSuccess', { path: share.unc_path }) })
     await loadConnectedShares()
-  } catch (e: any) {
-    ElNotification({ type: 'error', title: t('common.error'), message: String(e) })
+  } catch (e) {
+    ElNotification({ type: 'error', title: t('common.error'), message: toMessage(e) })
   }
 }
 
@@ -362,7 +312,7 @@ async function browseModelFile() {
       }
     }
   } catch (e) {
-    ElNotification({ type: 'error', title: t('common.error'), message: String(e) })
+    ElNotification({ type: 'error', title: t('common.error'), message: toMessage(e) })
   }
 }
 
@@ -416,8 +366,8 @@ async function saveLogRetention() {
   try {
     await invoke('set_log_retention', { days: logRetentionDays.value })
     ElNotification({ type: 'success', title: t('common.success'), message: t('settings.retentionSaved') })
-  } catch (e: any) {
-    ElNotification({ type: 'error', title: t('common.error'), message: t('settings.retentionSaveFailed', { e }) })
+  } catch (e) {
+    ElNotification({ type: 'error', title: t('common.error'), message: t('settings.retentionSaveFailed', { e: toMessage(e) }) })
   }
 }
 
@@ -509,10 +459,6 @@ onUnmounted(() => {
   color: var(--text-secondary);
   flex-shrink: 0;
   min-width: 120px;
-}
-
-.setting-input {
-  width: 240px;
 }
 
 .about-content {

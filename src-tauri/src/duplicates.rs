@@ -39,7 +39,8 @@ where
     }
 
     log::info!("开始重复文件扫描: {} 个目录, 模式: {}", paths.len(), detect_mode);
-    let mut total_files = 0u64;
+    // 单遍遍历收集文件路径，避免同一目录走两遍导致 IO 翻倍
+    let mut file_paths: Vec<(String, String)> = Vec::new();
     for path_str in paths {
         let path = Path::new(path_str);
         if !path.exists() {
@@ -50,75 +51,60 @@ where
             .into_iter()
             .filter_entry(|e| !e.file_name().to_string_lossy().starts_with('.'))
         {
-            if entry.is_ok_and(|e| e.file_type().is_file()) {
-                total_files += 1;
+            if let Ok(e) = entry.as_ref() {
+                if e.file_type().is_file() {
+                    file_paths.push((
+                        e.path().to_string_lossy().to_string(),
+                        e.file_name().to_string_lossy().to_string(),
+                    ));
+                }
             }
         }
     }
 
+    let total_files = file_paths.len() as u64;
     let mut entries: Vec<FileEntryData> = Vec::new();
     let mut processed = 0u64;
 
-    for path_str in paths {
-        let path = Path::new(path_str);
-        if !path.exists() {
-            continue;
-        }
+    for (file_path_str, file_name) in file_paths {
+        processed += 1;
+        let progress = TaskProgress {
+            total: total_files,
+            processed,
+            current_item: Some(file_name.clone()),
+            percentage: {
+                // ponytail: 有意截断，值域由调用方保证；如需严格检查改用 try_from
+                #[allow(clippy::cast_precision_loss)]
+                {
+                    // 枚举只占前 50%：md5/both 模式后续还有耗时的哈希阶段
+                    let span = if detect_mode == "size" { 95.0 } else { 50.0 };
+                    if total_files > 0 { (processed as f64 / total_files as f64) * span } else { 0.0 }
+                }
+            },
+        };
+        progress_callback(&progress);
 
-        for entry in walkdir::WalkDir::new(path)
-            .follow_links(false)
-            .into_iter()
-            .filter_entry(|e| !e.file_name().to_string_lossy().starts_with('.'))
-        {
-            let Ok(entry) = entry else { continue };
+        cancel::consume(token)?;
 
-            if !entry.file_type().is_file() {
-                continue;
-            }
+        let Ok(metadata) = fs::metadata(&file_path_str) else { continue };
 
-            let file_path = entry.path();
-            let file_path_str = file_path.to_string_lossy().to_string();
-            let file_name = entry.file_name().to_string_lossy().to_string();
-
-            processed += 1;
-            let progress = TaskProgress {
-                total: total_files,
-                processed,
-                current_item: Some(file_name.clone()),
-                percentage: {
-                    // ponytail: 有意截断，值域由调用方保证；如需严格检查改用 try_from
-                    #[allow(clippy::cast_precision_loss)]
-                    {
-                        // 枚举只占前 50%：md5/both 模式后续还有耗时的哈希阶段
-                        let span = if detect_mode == "size" { 95.0 } else { 50.0 };
-                        if total_files > 0 { (processed as f64 / total_files as f64) * span } else { 0.0 }
-                    }
-                },
-            };
-            progress_callback(&progress);
-
-            cancel::consume(token)?;
-
-            let Ok(metadata) = fs::metadata(file_path) else { continue };
-
-            let modified = metadata
-                .modified()
-                .ok()
-                .and_then(|t| {
-                    t.duration_since(std::time::UNIX_EPOCH).ok().map(|d| {
-                        chrono::DateTime::from_timestamp(d.as_secs().cast_signed(), 0)
-                            .map_or_else(|| "unknown".to_string(), |dt| dt.format("%Y-%m-%d %H:%M:%S").to_string())
-                    })
+        let modified = metadata
+            .modified()
+            .ok()
+            .and_then(|t| {
+                t.duration_since(std::time::UNIX_EPOCH).ok().map(|d| {
+                    chrono::DateTime::from_timestamp(d.as_secs().cast_signed(), 0)
+                        .map_or_else(|| "unknown".to_string(), |dt| dt.format("%Y-%m-%d %H:%M:%S").to_string())
                 })
-                .unwrap_or_else(|| "unknown".to_string());
+            })
+            .unwrap_or_else(|| "unknown".to_string());
 
-            entries.push(FileEntryData {
-                path: file_path_str,
-                name: file_name,
-                modified,
-                size: metadata.len(),
-            });
-        }
+        entries.push(FileEntryData {
+            path: file_path_str,
+            name: file_name,
+            modified,
+            size: metadata.len(),
+        });
     }
 
     let mut file_map: HashMap<String, Vec<DuplicateFile>> = HashMap::new();
@@ -301,6 +287,7 @@ where
                 success: false,
                 message: None,
                 error: Some("文件不存在或不是文件".to_string()),
+                source_path: Some(path_str.clone()),
             });
             fail_count += 1;
             continue;
@@ -317,6 +304,7 @@ where
                         success: true,
                         message: Some(format!("已移至回收站: {path_str}")),
                         error: None,
+                        source_path: Some(path_str.clone()),
                     });
                     success_count += 1;
                 }
@@ -326,6 +314,7 @@ where
                         success: false,
                         message: None,
                         error: Some(format!("移至回收站失败: {e}")),
+                        source_path: Some(path_str.clone()),
                     });
                     fail_count += 1;
                 }
@@ -339,6 +328,7 @@ where
                         success: true,
                         message: Some(format!("已删除: {path_str}")),
                         error: None,
+                        source_path: Some(path_str.clone()),
                     });
                     success_count += 1;
                 }
@@ -348,6 +338,7 @@ where
                         success: false,
                         message: None,
                         error: Some(format!("删除失败: {e}")),
+                        source_path: Some(path_str.clone()),
                     });
                     fail_count += 1;
                 }
@@ -392,6 +383,59 @@ pub fn dhash_from_image(img: &image::DynamicImage) -> u64 {
 
 pub const fn hamming64(a: u64, b: u64) -> u32 {
     (a ^ b).count_ones()
+}
+
+/// 枚举与 `v` 汉明距离 ≤2 的 16 位值（含自身），作为分桶检索候选。
+fn seg_candidates(v: u16) -> impl Iterator<Item = u16> {
+    let one = (0..16usize).map(move |b| v ^ (1u16 << b));
+    let two = (0..16usize)
+        .flat_map(move |a| (a + 1..16).map(move |b| v ^ (1u16 << a) ^ (1u16 << b)));
+    std::iter::once(v).chain(one).chain(two)
+}
+
+/// 将哈希按 dHash 汉明距离 ≤ 阈值分组（每组代表为组内首个元素）。
+///
+/// ponytail: 4x16 位分桶索引替代整表扫描——阈值 8 位时鸽巢保证至少一段 ≤2 位翻转，
+/// 因此按「每段枚举 ≤2 位翻转的候选值」查桶即可覆盖全部真实匹配，再对候选做全量校验。
+fn group_similar(hashes: &[u64]) -> Vec<Vec<usize>> {
+    let mut grouped: Vec<Vec<usize>> = Vec::new();
+    let mut seg_index: [HashMap<u16, Vec<usize>>; 4] =
+        [HashMap::new(), HashMap::new(), HashMap::new(), HashMap::new()];
+    for i in 0..hashes.len() {
+        let hash = hashes[i];
+        let segs = [
+            hash as u16,
+            (hash >> 16) as u16,
+            (hash >> 32) as u16,
+            (hash >> 48) as u16,
+        ];
+        let mut matched: Option<usize> = None;
+        for (si, seg) in segs.into_iter().enumerate() {
+            for cand in seg_candidates(seg) {
+                if let Some(groups) = seg_index[si].get(&cand) {
+                    for &g in groups {
+                        if matched.is_some_and(|m| g >= m) {
+                            continue;
+                        }
+                        if hamming64(hashes[grouped[g][0]], hash) <= SIMILAR_HAMMING_MAX {
+                            matched = Some(g);
+                        }
+                    }
+                }
+            }
+        }
+        match matched {
+            Some(g) => grouped[g].push(i),
+            None => {
+                let g = grouped.len();
+                grouped.push(vec![i]);
+                for (si, seg) in segs.into_iter().enumerate() {
+                    seg_index[si].entry(seg).or_default().push(g);
+                }
+            }
+        }
+    }
+    grouped
 }
 
 /// 从已打开的图片计算拉普拉斯方差，避免重复解码。
@@ -445,8 +489,8 @@ where
 {
     log::info!("开始相似照片扫描: {} 个目录", paths.len());
 
-    // 第一遍：统计总数（图片文件）
-    let mut total_files = 0u64;
+    // 单遍遍历收集文件路径，避免同一目录走两遍导致 IO 翻倍
+    let mut file_paths: Vec<(String, String)> = Vec::new();
     for path_str in paths {
         let path = Path::new(path_str);
         if !path.exists() {
@@ -457,11 +501,18 @@ where
             .into_iter()
             .filter_entry(|e| !e.file_name().to_string_lossy().starts_with('.'))
         {
-            if entry.is_ok_and(|e| e.file_type().is_file()) {
-                total_files += 1;
+            if let Ok(e) = entry.as_ref() {
+                if e.file_type().is_file() {
+                    file_paths.push((
+                        e.path().to_string_lossy().to_string(),
+                        e.file_name().to_string_lossy().to_string(),
+                    ));
+                }
             }
         }
     }
+
+    let total_files = file_paths.len() as u64;
 
     struct PhotoEntry {
         path: String,
@@ -475,86 +526,56 @@ where
     let mut photos: Vec<PhotoEntry> = Vec::new();
     let mut processed = 0u64;
 
-    for path_str in paths {
-        let path = Path::new(path_str);
-        if !path.exists() {
+    for (file_path_str, file_name) in file_paths {
+        processed += 1;
+        progress_callback(&TaskProgress {
+            total: total_files,
+            processed,
+            current_item: Some(file_name.clone()),
+            // 图片解码在循环内完成，占 95%；分组与结果组装占最后 5%
+            percentage: if total_files > 0 {
+                #[allow(clippy::cast_precision_loss)]
+                {
+                    (processed as f64 / total_files as f64) * 95.0
+                }
+            } else {
+                0.0
+            },
+        });
+
+        cancel::consume(token)?;
+
+        if !is_image_path(&file_path_str) {
             continue;
         }
 
-        for entry in walkdir::WalkDir::new(path)
-            .follow_links(false)
-            .into_iter()
-            .filter_entry(|e| !e.file_name().to_string_lossy().starts_with('.'))
-        {
-            let Ok(entry) = entry else { continue };
-            if !entry.file_type().is_file() {
-                continue;
+        let Ok(metadata) = fs::metadata(&file_path_str) else { continue };
+        let modified = crate::fs_util::system_time_to_string(
+            metadata.modified().unwrap_or(std::time::SystemTime::UNIX_EPOCH),
+        );
+
+        // 只解码一次，同时计算 dHash + 清晰度，避免两次加载同一张图
+        match image_util::load_image_limited(&file_path_str, 512) {
+            Ok(img) => {
+                let hash = dhash_from_image(&img);
+                let laplacian_var = laplacian_variance_from_image(&img);
+                photos.push(PhotoEntry {
+                    path: file_path_str,
+                    name: file_name,
+                    modified,
+                    size: metadata.len(),
+                    hash,
+                    laplacian_var,
+                });
             }
-
-            let file_path = entry.path();
-            let file_path_str = file_path.to_string_lossy().to_string();
-            let file_name = entry.file_name().to_string_lossy().to_string();
-
-            processed += 1;
-            progress_callback(&TaskProgress {
-                total: total_files,
-                processed,
-                current_item: Some(file_name.clone()),
-                // 图片解码在循环内完成，占 95%；分组与结果组装占最后 5%
-                percentage: if total_files > 0 {
-                    #[allow(clippy::cast_precision_loss)]
-                    {
-                        (processed as f64 / total_files as f64) * 95.0
-                    }
-                } else {
-                    0.0
-                },
-            });
-
-            cancel::consume(token)?;
-
-            if !is_image_path(&file_path_str) {
-                continue;
-            }
-
-            let Ok(metadata) = fs::metadata(file_path) else { continue };
-            let modified = crate::fs_util::system_time_to_string(
-                metadata.modified().unwrap_or(std::time::SystemTime::UNIX_EPOCH),
-            );
-
-            // 只解码一次，同时计算 dHash + 清晰度，避免两次加载同一张图
-            match image_util::load_image_limited(&file_path_str, 512) {
-                Ok(img) => {
-                    let hash = dhash_from_image(&img);
-                    let laplacian_var = laplacian_variance_from_image(&img);
-                    photos.push(PhotoEntry {
-                        path: file_path_str,
-                        name: file_name,
-                        modified,
-                        size: metadata.len(),
-                        hash,
-                        laplacian_var,
-                    });
-                }
-                Err(e) => log::debug!("图片解码失败 {file_path_str}: {e}"),
-            }
+            Err(e) => log::debug!("图片解码失败 {file_path_str}: {e}"),
         }
     }
 
     // 分组：每张照片只与各组代表比较，避免 A~B、B~C 但 A 与 C 差异很大时
     // union-find 传递闭包把整条链错误合并成一组。
-    // ponytail: O(n²) 两两比对，5 万张内可用；升级：64 位哈希切 4x16 位带索引导滤
-    let mut grouped: Vec<Vec<usize>> = Vec::new();
-    for i in 0..photos.len() {
-        let matched = grouped
-            .iter_mut()
-            .find(|members| hamming64(photos[members[0]].hash, photos[i].hash) <= SIMILAR_HAMMING_MAX);
-        if let Some(members) = matched {
-            members.push(i);
-        } else {
-            grouped.push(vec![i]);
-        }
-    }
+    let hashes: Vec<u64> = photos.iter().map(|p| p.hash).collect();
+    let grouped = group_similar(&hashes);
 
     let mut duplicate_groups: Vec<DuplicateGroup> = Vec::new();
     let mut total_duplicates = 0u64;
@@ -696,6 +717,38 @@ mod tests {
         assert_eq!(hamming64(0b1010, 0b0101), 4);
         assert_eq!(hamming64(0, 0), 0);
         assert_eq!(hamming64(u64::MAX, 0), 64);
+    }
+
+    #[test]
+    fn test_group_similar_matches_brute_force() {
+        let mut hashes: Vec<u64> = Vec::with_capacity(300);
+        let mut state = 0x1234_5678_9abc_def0u64;
+        for _ in 0..300 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            hashes.push(state);
+        }
+        // 制造相似对：复制哈希后翻转 1~3 位，覆盖阈值边界
+        for i in 0..hashes.len() {
+            if i % 7 == 0 && i + 1 < hashes.len() {
+                let flip = (i as u64 % 3) + 1;
+                hashes[i + 1] = hashes[i] ^ ((1u64 << flip) - 1);
+            }
+        }
+
+        let fast = group_similar(&hashes);
+        let mut brute: Vec<Vec<usize>> = Vec::new();
+        for i in 0..hashes.len() {
+            match brute
+                .iter_mut()
+                .find(|m| hamming64(hashes[m[0]], hashes[i]) <= SIMILAR_HAMMING_MAX)
+            {
+                Some(m) => m.push(i),
+                None => brute.push(vec![i]),
+            }
+        }
+        assert_eq!(fast, brute);
     }
 
     #[test]

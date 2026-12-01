@@ -1,3 +1,181 @@
+/* ===== 主题变量（全站唯一样式来源，改主题只改这里）===== */
+:root {
+  --bg: #18191C;
+  --panel: #1F2023;
+  --panel-2: #2A2B30;
+  --panel-2-hover: #353639;
+  --border: #3A3B40;
+  --border-strong: #5A5F6A;
+  --text: #E0E6ED;
+  --text-secondary: #C8D0DC;
+  --text-muted: #8A94A6;
+  --primary: #3A86FF;
+  --primary-hover: #5A9FFF;
+  --success: #52C41A;
+  --warning: #F59E0B;
+  --danger: #E81123;
+  --danger-hover: #FF4D4F;
+  --white: #FFFFFF;
+  --bg-rgb: 24, 25, 28;
+  --border-strong-rgb: 90, 94, 106;
+  --primary-rgb: 58, 134, 255;
+  --success-rgb: 82, 196, 26;
+  --warning-rgb: 245, 158, 11;
+  --danger-rgb: 232, 17, 35;
+  --white-rgb: 255, 255, 255;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 保留输入框/文本域的可选中性 */
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ===== 滚动条 ===== */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* ===== prefers-reduced-motion ===== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
+}
+
+/* ===== Element Plus 暗色主题 =====
+   main.js 已引入 element-plus/theme-chalk/dark/css-vars.css，提供完整的暗色
+   --el-* 变量集（组件内部全部引用这些变量）。这里在 html.dark 上把品牌色、
+   表面、边框、文本映射进去，使 EP 组件与应用自身配色保持一致。
+   品牌色的明暗梯度用 color-mix 从基础色推导，改 --primary 即可整体联动。 */
+html.dark {
+  color-scheme: dark;
+
+  /* 主色 */
+  --el-color-primary: var(--primary);
+  --el-color-primary-light-3: color-mix(in srgb, var(--primary) 80%, #000);
+  --el-color-primary-light-5: color-mix(in srgb, var(--primary) 62%, #000);
+  --el-color-primary-light-7: color-mix(in srgb, var(--primary) 45%, #000);
+  --el-color-primary-light-8: color-mix(in srgb, var(--primary) 32%, #000);
+  --el-color-primary-light-9: color-mix(in srgb, var(--primary) 18%, #000);
+  --el-color-primary-dark-2: color-mix(in srgb, var(--primary) 78%, #fff);
+
+  /* 成功 */
+  --el-color-success: var(--success);
+  --el-color-success-light-3: color-mix(in srgb, var(--success) 80%, #000);
+  --el-color-success-light-5: color-mix(in srgb, var(--success) 62%, #000);
+  --el-color-success-light-7: color-mix(in srgb, var(--success) 45%, #000);
+  --el-color-success-light-8: color-mix(in srgb, var(--success) 32%, #000);
+  --el-color-success-light-9: color-mix(in srgb, var(--success) 18%, #000);
+  --el-color-success-dark-2: color-mix(in srgb, var(--success) 78%, #fff);
+
+  /* 警告 */
+  --el-color-warning: var(--warning);
+  --el-color-warning-light-3: color-mix(in srgb, var(--warning) 80%, #000);
+  --el-color-warning-light-5: color-mix(in srgb, var(--warning) 62%, #000);
+  --el-color-warning-light-7: color-mix(in srgb, var(--warning) 45%, #000);
+  --el-color-warning-light-8: color-mix(in srgb, var(--warning) 32%, #000);
+  --el-color-warning-light-9: color-mix(in srgb, var(--warning) 18%, #000);
+  --el-color-warning-dark-2: color-mix(in srgb, var(--warning) 78%, #fff);
+
+  /* 危险 */
+  --el-color-danger: var(--danger);
+  --el-color-danger-light-3: color-mix(in srgb, var(--danger) 80%, #000);
+  --el-color-danger-light-5: color-mix(in srgb, var(--danger) 62%, #000);
+  --el-color-danger-light-7: color-mix(in srgb, var(--danger) 45%, #000);
+  --el-color-danger-light-8: color-mix(in srgb, var(--danger) 32%, #000);
+  --el-color-danger-light-9: color-mix(in srgb, var(--danger) 18%, #000);
+  --el-color-danger-dark-2: color-mix(in srgb, var(--danger) 78%, #fff);
+  --el-color-error: var(--danger);
+  --el-color-error-light-3: color-mix(in srgb, var(--danger) 80%, #000);
+  --el-color-error-light-5: color-mix(in srgb, var(--danger) 62%, #000);
+  --el-color-error-light-7: color-mix(in srgb, var(--danger) 45%, #000);
+  --el-color-error-light-8: color-mix(in srgb, var(--danger) 32%, #000);
+  --el-color-error-light-9: color-mix(in srgb, var(--danger) 18%, #000);
+  --el-color-error-dark-2: color-mix(in srgb, var(--danger) 78%, #fff);
+
+  /* 表面 */
+  --el-bg-color-page: var(--bg);
+  --el-bg-color: var(--panel);
+  --el-bg-color-overlay: var(--panel-2);
+  --el-fill-color-blank: var(--panel-2);
+  --el-fill-color: var(--panel-2);
+  --el-fill-color-light: var(--panel-2);
+  --el-fill-color-lighter: var(--panel-2);
+  --el-fill-color-extra-light: var(--bg);
+  --el-fill-color-dark: var(--border);
+  --el-fill-color-darker: var(--border-strong);
+
+  /* 边框 */
+  --el-border-color: var(--border);
+  --el-border-color-light: var(--border);
+  --el-border-color-lighter: var(--panel-2);
+  --el-border-color-extra-light: var(--panel-2);
+  --el-border-color-dark: var(--border-strong);
+  --el-border-color-darker: var(--border-strong);
+
+  /* 文本 */
+  --el-text-color-primary: var(--text);
+  --el-text-color-regular: var(--text-secondary);
+  --el-text-color-secondary: var(--text-muted);
+  --el-text-color-placeholder: var(--text-muted);
+  --el-text-color-disabled: var(--border-strong);
+
+  /* 遮罩 */
+  --el-mask-color: rgba(var(--bg-rgb), 0.8);
+}
+
 /* ===== 共享组件样式（全站复用）===== */
 
 /* ---- 页面容器 ---- */
@@ -23,10 +201,6 @@
 .page-header .desc {
   font-size: 13px;
   color: var(--text-muted);
-}
-
-.page-content {
-  /* 页面内容区域 */
 }
 
 /* ---- 配置面板 ---- */
@@ -62,13 +236,34 @@
 .config-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  /* 多字段行统一顶部对齐，避免某项带提示换行后其余项被居中错位 */
+  align-items: flex-start;
   gap: 24px;
   margin-bottom: 20px;
 }
 
 .config-row .config-item {
   margin-bottom: 0;
+}
+
+/* ---- 表单控件统一规范：全站 el-select / el-input-number / el-date-picker 同宽 ---- */
+/* 双写类名把优先级抬到 (0,2,0)，压过 Element Plus 自带的 .el-select/.el-input-number 默认宽度 */
+.form-control.form-control {
+  width: 240px;
+}
+
+/* 行内「标签 + 控件」组合 */
+.field-row {
+  display: flex;
+  /* 同行元素垂直居中（label 与控件/纯文本行） */
+  align-items: center;
+  gap: 12px;
+}
+
+.field-label {
+  font-size: 13px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
 }
 
 /* ---- 标签选择器 ---- */
@@ -220,70 +415,14 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   margin-bottom: 20px;
 }
 
-/* ---- 进度面板 ---- */
-.progress-panel {
-  background: var(--panel);
-  border-radius: 8px;
-  padding: 20px;
-  margin-bottom: 20px;
-}
-
-.progress-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.progress-title {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text);
-}
-
-.progress-percent {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--primary);
-}
-
-.progress-bar {
-  margin-bottom: 12px;
-}
-
-.progress-stats {
-  display: flex;
-  gap: 16px;
-  font-size: 12px;
+.action-hint {
+  font-size: 13px;
   color: var(--text-muted);
-}
-
-.progress-current {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 8px 12px;
-  background: var(--panel-2);
-  border-radius: 6px;
-}
-
-.current-label {
-  font-size: 12px;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.current-file {
-  font-size: 12px;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin-right: auto;
 }
 
 /* ---- 结果面板 ---- */
@@ -345,7 +484,7 @@
 }
 
 .result-stats.scanning-stats {
-  color: var(--accent, #409eff);
+  color: var(--primary);
   font-weight: 500;
 }
 
@@ -356,18 +495,75 @@
 .result-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-height: 300px;
+  gap: 6px;
+  max-height: 200px;
   overflow-y: auto;
 }
 
 /* ---- 文件名过长统一截断（全项目生效） ---- */
 .result-name,
-.result-target,
 .file-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.result-name {
+  font-size: 12px;
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.result-target {
+  font-size: 12px;
+  color: var(--primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.result-target.clickable {
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.result-target.clickable:hover {
+  opacity: 0.7;
+}
+
+.result-arrow {
+  font-size: 12px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.result-name.clickable {
+  cursor: pointer;
+}
+
+.result-name.clickable:hover {
+  color: var(--primary);
+}
+
+.result-error-inline {
+  font-size: 12px;
+  color: var(--danger);
+  flex-shrink: 0;
+  margin-left: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- 空结果 ---- */
+.empty-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  color: var(--text-muted);
 }
 
 /* ---- 结果项 ---- */
@@ -379,6 +575,9 @@
   background: var(--panel-2);
   border-radius: 6px;
   font-size: 12px;
+  /* 结果网格虚拟滚动：视口外元素跳过渲染，contain-intrinsic-size 提供滚动占位 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 34px;
 }
 
 .result-item .source {
@@ -415,61 +614,43 @@
   color: var(--text-muted);
 }
 
-.empty-state .el-icon {
-  font-size: 48px;
-  margin-bottom: 12px;
-}
-
-.empty-state p {
-  font-size: 13px;
-}
-
-/* ---- 设置项 ---- */
-.setting-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.setting-item:last-child {
-  border-bottom: none;
-}
-
-.setting-label {
-  font-size: 13px;
-  color: var(--text);
-}
-
-.setting-label .hint {
-  display: block;
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 4px;
-}
-
 /* ---- 页面标题（关于/协议页面） ---- */
 .page-title {
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text);
-  margin-bottom: 24px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
+  margin: 0 0 8px;
+  text-align: center;
 }
 
 .section-title {
   font-size: 15px;
   font-weight: 500;
   color: var(--text);
-  margin: 20px 0 12px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--panel-2);
 }
 
 .section-content {
   font-size: 13px;
   color: var(--text-secondary);
-  line-height: 1.7;
+  line-height: 1.8;
+}
+
+/* ---- 页面元信息（关于/协议页面副标题） ---- */
+.page-meta {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 28px;
+}
+
+/* ---- 页头操作区 ---- */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .section-content p {
@@ -480,84 +661,5 @@
   color: var(--text);
 }
 
-/* ---- 日志页面 ---- */
-.log-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.log-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px;
-  background: var(--panel);
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-
-.log-item:hover {
-  background: var(--panel-2);
-}
-
-.log-item .log-date {
-  font-size: 12px;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.log-item .log-content {
-  flex: 1;
-  font-size: 13px;
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.log-item .log-size {
-  font-size: 12px;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-/* ---- 分隔线 ---- */
-.divider {
-  height: 1px;
-  background: var(--border);
-  margin: 20px 0;
-}
-
-/* ---- 链接 ---- */
-.link {
-  color: var(--primary);
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.link:hover {
-  text-decoration: underline;
-}
-
-/* ---- 文本辅助 ---- */
-.text-muted {
-  color: var(--text-muted);
-}
-
-.text-secondary {
-  color: var(--text-secondary);
-}
-
-.text-success {
-  color: var(--success);
-}
-
-.text-danger {
-  color: var(--danger);
-}
-
-.text-warning {
-  color: var(--warning);
-}
+/* ---- 页面内容区 ----
+   900px 限宽是部分页面的特例（exif/fixDate/writeGps），不全局化以免影响其他页面布局。 */

@@ -6,10 +6,6 @@ const dict: Dict = {
   'common.warning': { 'zh-CN': '提示', 'zh-TW': '提示', en: 'Notice' },
 
   'settings.group.appearance': { 'zh-CN': '外观设置', 'zh-TW': '外觀設定', en: 'Appearance' },
-  'settings.themeMode': { 'zh-CN': '主题模式', 'zh-TW': '主題模式', en: 'Theme' },
-  'settings.theme.light': { 'zh-CN': '浅色', 'zh-TW': '淺色', en: 'Light' },
-  'settings.theme.dark': { 'zh-CN': '深色', 'zh-TW': '深色', en: 'Dark' },
-  'settings.theme.system': { 'zh-CN': '跟随系统', 'zh-TW': '跟隨系統', en: 'Follow System' },
   'settings.language': { 'zh-CN': '应用语言', 'zh-TW': '應用語言', en: 'Language' },
   'settings.closeAction.label': { 'zh-CN': '点击关闭按钮时', 'zh-TW': '點擊關閉按鈕時', en: 'When clicking the close button' },
   'settings.closeAction.exit': { 'zh-CN': '退出程序', 'zh-TW': '結束程式', en: 'Exit app' },

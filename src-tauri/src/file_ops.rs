@@ -260,6 +260,7 @@ where
                 success: true,
                 message: Some(format!("已{verb}: {source_str} -> {target}")),
                 error: None,
+                source_path: Some(source_str.clone()),
             });
             success_count += 1;
             total_size += size;
@@ -268,6 +269,7 @@ where
                 success: false,
                 message: None,
                 error: err,
+                source_path: Some(source_str.clone()),
             });
             fail_count += 1;
         }

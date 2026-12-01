@@ -10,13 +10,13 @@
           <div class="config-item">
             <label>{{ t('gps.latLabel') }}</label>
             <el-input-number v-model="latitude" :min="-90" :max="90" :precision="6" :step="0.000001"
-              controls-position="right" style="width: 200px" />
+              controls-position="right" class="form-control" />
             <span class="range-hint">{{ t('gps.latRange') }}</span>
           </div>
           <div class="config-item">
             <label>{{ t('gps.lngLabel') }}</label>
             <el-input-number v-model="longitude" :min="-180" :max="180" :precision="6" :step="0.000001"
-              controls-position="right" style="width: 200px" />
+              controls-position="right" class="form-control" />
             <span class="range-hint">{{ t('gps.lngRange') }}</span>
           </div>
           <div class="config-item">
@@ -35,21 +35,17 @@
         </div>
       </div>
 
-      <div class="progress-panel" v-if="processing">
-        <div class="progress-header">
-          <span class="progress-title">{{ t('gps.progressTitle') }}</span>
-          <span class="progress-percent">{{ progress.percentage.toFixed(1) }}%</span>
-        </div>
-        <el-progress :percentage="progress.percentage" :stroke-width="12" :show-text="false" class="progress-bar" />
-        <div class="progress-stats">
-          <span>{{ t('photos.common.total', { n: progress.total }) }}</span>
-          <span>{{ t('photos.common.processed', { n: progress.processed }) }}</span>
-        </div>
-        <div class="progress-current" v-if="progress.current_item">
-          <span class="current-label">{{ t('photos.common.current') }}</span>
-          <span class="current-file">{{ progress.current_item }}</span>
-        </div>
-      </div>
+      <ProgressPanel
+        v-if="processing"
+        :title="t('gps.progressTitle')"
+        :percentage="progress.percentage"
+        :stats="[
+          { text: t('photos.common.total', { n: progress.total }) },
+          { text: t('photos.common.processed', { n: progress.processed }) },
+        ]"
+        :current-item="progress.current_item"
+        :current-label="t('photos.common.current')"
+      />
 
       <div class="action-bar">
         <span v-if="workDirs.length === 0 && !processing" class="action-hint">{{ t('photos.common.selectDirsHint') }}</span>
@@ -76,7 +72,7 @@
             <span>{{ t('photos.common.failedCount', { n: failCount }) }}</span>
           </div>
           <div class="result-list">
-            <div v-for="result in failResults" :key="result.source_path" class="result-item fail">
+            <div v-for="result in failResults" :key="result.source_path" class="result-item error">
               <el-icon>
                 <CircleCloseFilled />
               </el-icon>
@@ -112,7 +108,7 @@
 
 <script setup lang="ts">
 import { ref, computed, inject, watch, type Ref } from 'vue'
-import { ElNotification } from 'element-plus'
+import { ElNotification, ElMessageBox } from 'element-plus'
 import { invoke } from '@tauri-apps/api/core'
 import { SuccessFilled, CircleCloseFilled } from '@element-plus/icons-vue'
 import { t } from '@/i18n'
@@ -120,6 +116,8 @@ import { useFileOps } from '@/composables/useFileOps'
 import { useOperationResults } from '@/composables/useOperationResults'
 import { useLog } from '@/composables/useLog'
 import { useBatchTask } from '@/composables/useBatchTask'
+import { toMessage } from '@/utils/toMessage'
+import ProgressPanel from '@/components/ProgressPanel.vue'
 import { TASK_EVENT, TASK_SCOPE } from '@/constants/tasks'
 import type { WorkDirectory, ImageProcessResult, TaskProgress } from '@/types'
 
@@ -171,9 +169,9 @@ async function queryLocation() {
     })
     const parts = [loc.province, loc.city, loc.district, loc.place].filter(Boolean)
     locationText.value = parts.length > 0 ? parts.join(' ') : t('gps.notFound')
-  } catch (e: any) {
+  } catch (e) {
     locationText.value = ''
-    ElNotification({ type: 'error', title: t('photos.common.error'), message: t('gps.queryFailed', { e }) })
+    ElNotification({ type: 'error', title: t('photos.common.error'), message: t('gps.queryFailed', { e: toMessage(e) }) })
   }
 }
 
@@ -184,7 +182,7 @@ async function stopWrite() {
     title: t('photos.common.tip'),
     message: t('gps.stopInProgress'),
     errorTitle: t('photos.common.error'),
-    failed: (e) => t('photos.common.stopFailed', { e: String(e) }),
+    failed: (e) => t('photos.common.stopFailed', { e: toMessage(e) }),
   })
 }
 
@@ -214,6 +212,16 @@ async function startWrite() {
   }
   if (lat === 0 && lng === 0) {
     ElNotification({ type: 'warning', title: t('photos.common.warning'), message: t('gps.originWarning') })
+    return
+  }
+
+  try {
+    await ElMessageBox.confirm(t('gps.confirm.message'), t('gps.confirm.title'), {
+      type: 'warning',
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel'),
+    })
+  } catch {
     return
   }
 
@@ -277,10 +285,6 @@ async function startWrite() {
 
 <style scoped>
 /* Page-specific overrides (shared styles in components.css) */
-.page-content {
-  max-width: 900px;
-}
-
 .config-row {
   gap: 40px;
 }
@@ -320,58 +324,7 @@ async function startWrite() {
   white-space: nowrap;
 }
 
-.action-bar {
-  align-items: center;
-  gap: 12px;
-}
-
-.action-hint {
-  font-size: 13px;
-  color: var(--text-muted);
-  margin-right: auto;
-}
-
-.result-list {
-  gap: 6px;
-  max-height: 200px;
-}
-
-.result-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: var(--panel-2);
-  border-radius: 6px;
-}
-
-.result-item .el-icon {
-  font-size: 14px;
-  flex-shrink: 0;
-}
-
-.result-item.success .el-icon {
-  color: var(--success);
-}
-
-.result-item.fail .el-icon {
-  color: var(--danger);
-}
-
 .result-name {
   max-width: 260px;
-}
-
-.result-name.clickable,
-.result-target.clickable {
-  cursor: pointer;
-  transition: color 0.15s;
-}
-
-.result-error-inline {
-  font-size: 12px;
-  color: var(--danger);
-  flex-shrink: 0;
-  margin-left: auto;
 }
 </style>

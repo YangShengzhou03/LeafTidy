@@ -18,13 +18,16 @@
             </el-icon>
             <span class="dir-name">{{ dir.name }}</span>
             <span class="dir-path">{{ dir.path }}</span>
-            <el-button text class="remove-btn" @click="removeWorkDir(dir.path)">
+            <el-button text class="remove-btn" :title="t('home.removeItem')" :aria-label="t('home.removeItem')"
+              @click="removeWorkDir(dir.path)">
               <el-icon>
                 <Close />
               </el-icon>
             </el-button>
           </div>
-          <div v-if="!workDirs.length" class="empty-area" @click="selectWorkDirs">
+          <div v-if="!workDirs.length" class="empty-area" role="button" tabindex="0"
+            :title="t('home.workDirs.empty')" @click="selectWorkDirs"
+            @keydown.enter.prevent="selectWorkDirs" @keydown.space.prevent="selectWorkDirs">
             <el-icon>
               <Plus />
             </el-icon>
@@ -45,13 +48,16 @@
             </el-icon>
             <span class="dir-name">{{ outputDirName }}</span>
             <span class="dir-path">{{ outputDir }}</span>
-            <el-button text class="remove-btn" @click="clearOutputDir">
+            <el-button text class="remove-btn" :title="t('home.removeItem')" :aria-label="t('home.removeItem')"
+              @click="clearOutputDir">
               <el-icon>
                 <Close />
               </el-icon>
             </el-button>
           </div>
-          <div v-else class="empty-area" @click="selectOutputDir">
+          <div v-else class="empty-area" role="button" tabindex="0"
+            :title="t('home.outputDir.empty')" @click="selectOutputDir"
+            @keydown.enter.prevent="selectOutputDir" @keydown.space.prevent="selectOutputDir">
             <el-icon>
               <Plus />
             </el-icon>
@@ -128,6 +134,7 @@ import { ElNotification, ElMessage } from 'element-plus'
 import { useFileOps } from '@/composables/useFileOps'
 import { useLog } from '@/composables/useLog'
 import { debounce } from '@/utils/debounce'
+import { toMessage } from '@/utils/toMessage'
 import { t } from '@/i18n'
 import type { WorkDirectory, DirectoryStats, SMBConnection, SMBConnectionResult } from '@/types'
 
@@ -188,10 +195,10 @@ async function connectSmb() {
       duration: 3000,
     })
     smbDialogVisible.value = false
-  } catch (e: any) {
+  } catch (e) {
     ElNotification({
       type: 'error',
-      title: t('home.smb.connectFailed', { msg: String(e) }),
+      title: t('home.smb.connectFailed', { msg: toMessage(e) }),
       duration: 5000,
     })
   } finally {
@@ -288,12 +295,6 @@ watch(workDirs, updateStats, { deep: true, immediate: true })
   overflow-y: auto;
 }
 
-.home-content {
-  max-width: 900px;
-  margin: 0 auto;
-  width: 100%;
-}
-
 .directory-section {
   margin-bottom: 20px;
 }
@@ -303,11 +304,6 @@ watch(workDirs, updateStats, { deep: true, immediate: true })
   justify-content: space-between;
   align-items: center;
   margin-bottom: 12px;
-}
-
-.header-actions {
-  display: flex;
-  gap: 8px;
 }
 
 .section-title {
@@ -386,6 +382,11 @@ watch(workDirs, updateStats, { deep: true, immediate: true })
 .empty-area:hover {
   border-color: var(--primary);
   color: var(--primary);
+}
+
+.empty-area:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .empty-area .el-icon {

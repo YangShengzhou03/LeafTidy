@@ -393,6 +393,36 @@ const dict: Dict = {
     'zh-TW': '寫入失敗: {e}',
     'en': 'Write failed: {e}',
   },
+  'exif.confirm.title': {
+    'zh-CN': '确认执行',
+    'zh-TW': '確認執行',
+    en: 'Confirm',
+  },
+  'exif.confirm.message': {
+    'zh-CN': '此操作会清除照片中的隐私元数据且不可自动恢复，确定继续吗？',
+    'zh-TW': '此操作會清除照片中的隱私中繼資料且不可自動還原，確定繼續嗎？',
+    en: 'This will strip private metadata from photos and cannot be undone automatically. Continue?',
+  },
+  'fixDate.confirm.title': {
+    'zh-CN': '确认执行',
+    'zh-TW': '確認執行',
+    en: 'Confirm',
+  },
+  'fixDate.confirm.message': {
+    'zh-CN': '此操作会覆盖照片原有的拍摄时间（EXIF）且不可自动撤销，确定继续吗？',
+    'zh-TW': '此操作會覆寫照片原有的拍攝時間（EXIF）且不可自動復原，確定繼續嗎？',
+    en: 'This will overwrite the original EXIF date taken and cannot be undone automatically. Continue?',
+  },
+  'gps.confirm.title': {
+    'zh-CN': '确认执行',
+    'zh-TW': '確認執行',
+    en: 'Confirm',
+  },
+  'gps.confirm.message': {
+    'zh-CN': '此操作会写入 GPS 坐标并覆盖原有地理信息（EXIF）且不可自动撤销，确定继续吗？',
+    'zh-TW': '此操作會寫入 GPS 座標並覆寫原有地理資訊（EXIF）且不可自動復原，確定繼續嗎？',
+    en: 'This will write GPS coordinates, overwriting existing EXIF location data, and cannot be undone automatically. Continue?',
+  },
   // 日志操作名
   'exif.log.clean': {
     'zh-CN': '清除EXIF',

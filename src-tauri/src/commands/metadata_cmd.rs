@@ -18,8 +18,6 @@ pub async fn fix_date_taken_async(
     date_source: String,
     specified_time: Option<String>,
 ) -> Result<Vec<ImageProcessResult>, String> {
-    use tauri::Emitter;
-
     log::info!("修复拍摄时间: {} 张图片 -> {target_dir}, 来源: {date_source}", paths.len());
     // 信任边界校验：目标目录必须绝对，源文件必须为绝对路径文件
     crate::fs_util::ensure_absolute_dir(&target_dir)?;
@@ -28,9 +26,14 @@ pub async fn fix_date_taken_async(
 
     let total = paths.len();
     let result = run_batch_task(scope::FIX_DATE, move |token| {
-        metadata::fix_date_taken_batch(token, &paths, &target_dir, &date_source, specified_time.as_deref(), |progress| {
-            let _ = app.emit(event::FIX_DATE_PROGRESS, progress);
-        })
+        metadata::fix_date_taken_batch(
+            token,
+            &paths,
+            &target_dir,
+            &date_source,
+            specified_time.as_deref(),
+            crate::tasks::throttled_emit(app.clone(), event::FIX_DATE_PROGRESS),
+        )
     })
     .await;
 
@@ -53,8 +56,6 @@ pub async fn strip_exif_async(
     target_dir: String,
     options: metadata::StripOptions,
 ) -> Result<Vec<ImageProcessResult>, String> {
-    use tauri::Emitter;
-
     log::info!("EXIF 脱敏: {} 张图片 -> {target_dir}, 选项: exif={}, gps={}, camera={}, xmp={}, ps={}",
         paths.len(), options.exif, options.gps, options.camera, options.xmp, options.photoshop);
     crate::fs_util::ensure_absolute_dir(&target_dir)?;
@@ -63,9 +64,13 @@ pub async fn strip_exif_async(
 
     let total = paths.len();
     let result = run_batch_task(scope::EXIF_CLEAN, move |token| {
-        metadata::strip_metadata_batch(token, &paths, &target_dir, options, |progress| {
-            let _ = app.emit(event::EXIF_CLEAN_PROGRESS, progress);
-        })
+        metadata::strip_metadata_batch(
+            token,
+            &paths,
+            &target_dir,
+            options,
+            crate::tasks::throttled_emit(app.clone(), event::EXIF_CLEAN_PROGRESS),
+        )
     })
     .await;
 
@@ -89,8 +94,6 @@ pub async fn write_gps_async(
     latitude: f64,
     longitude: f64,
 ) -> Result<Vec<ImageProcessResult>, String> {
-    use tauri::Emitter;
-
     log::info!("写入 GPS: {} 张图片 -> {target_dir}, 坐标: ({latitude}, {longitude})", paths.len());
     // 信任边界校验：目标目录必须绝对，源文件必须为绝对路径文件
     crate::fs_util::ensure_absolute_dir(&target_dir)?;
@@ -99,9 +102,14 @@ pub async fn write_gps_async(
 
     let total = paths.len();
     let result = run_batch_task(scope::WRITE_GPS, move |token| {
-        metadata::write_gps_batch(token, &paths, &target_dir, latitude, longitude, |progress| {
-            let _ = app.emit(event::WRITE_GPS_PROGRESS, progress);
-        })
+        metadata::write_gps_batch(
+            token,
+            &paths,
+            &target_dir,
+            latitude,
+            longitude,
+            crate::tasks::throttled_emit(app.clone(), event::WRITE_GPS_PROGRESS),
+        )
     })
     .await;
 

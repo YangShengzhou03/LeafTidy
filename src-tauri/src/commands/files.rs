@@ -106,7 +106,6 @@ pub async fn move_files_batch(
     sources: Vec<String>,
     target: String,
 ) -> Result<BatchOperationResult, String> {
-    use tauri::Emitter;
     use crate::tasks::{event, scope};
 
     log::info!("批量移动: {} 个文件 -> {target}", sources.len());
@@ -118,9 +117,12 @@ pub async fn move_files_batch(
     // 移动会删除源文件，属于不可逆操作：走任务骨架以获得取消与退出保护
     let task_app = app.clone();
     let result = crate::commands::run_batch_task(scope::MOVE, move |token| {
-        crate::file_ops::move_files_batch(token, &sources, &target, |progress| {
-            let _ = task_app.emit(event::MOVE_PROGRESS, progress);
-        })
+        crate::file_ops::move_files_batch(
+            token,
+            &sources,
+            &target,
+            crate::tasks::throttled_emit(task_app, event::MOVE_PROGRESS),
+        )
     })
     .await;
 

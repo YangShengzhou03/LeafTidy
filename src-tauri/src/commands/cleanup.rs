@@ -36,9 +36,7 @@ pub async fn scan_low_quality_images_async(
             &detect_types,
             variance_threshold,
             min_dimension as u32,
-            |progress| {
-                let _ = app.emit(event::CLEANUP_SCAN_PROGRESS, progress);
-            },
+            crate::tasks::throttled_emit(app.clone(), event::CLEANUP_SCAN_PROGRESS),
             |img| {
                 let _ = task_app.emit(event::CLEANUP_SCAN_RESULT, img);
             },
@@ -81,10 +79,12 @@ pub async fn delete_low_quality_images_async(
     let total = files.len() as u64;
     let file_count = files.len();
     let task_app = app.clone();
-    let result = run_batch_task(scope::CLEANUP, move |token| {
-        crate::cleanup::delete_low_quality_images_with_progress(token, &files, |progress| {
-            let _ = task_app.emit(event::CLEANUP_DELETE_PROGRESS, progress);
-        })
+    let result = run_batch_task(scope::CLEANUP_DELETE, move |token| {
+        crate::cleanup::delete_low_quality_images_with_progress(
+            token,
+            &files,
+            crate::tasks::throttled_emit(task_app, event::CLEANUP_DELETE_PROGRESS),
+        )
     })
     .await;
 

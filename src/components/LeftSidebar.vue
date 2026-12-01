@@ -1,78 +1,23 @@
 <template>
   <div class="left-sidebar">
     <div class="menu-list">
-      <div class="menu-item" :class="{ active: activePanel === 'home' }" @click="selectFunction('home')">
-        <el-icon>
-          <HomeFilled />
-        </el-icon>
-        <span>{{ t('sidebar.left.home') }}</span>
-      </div>
-
-      <div class="menu-group-title">{{ t('sidebar.left.groupCommon') }}</div>
-      <div class="menu-item" :class="{ active: activePanel === 'file-organize' }"
-        @click="selectFunction('file-organize')">
-        <el-icon>
-          <FolderOpened />
-        </el-icon>
-        <span>{{ t('sidebar.left.fileOrganize') }}</span>
-      </div>
-      <div class="menu-item" :class="{ active: activePanel === 'batch-rename' }"
-        @click="selectFunction('batch-rename')">
-        <el-icon>
-          <EditPen />
-        </el-icon>
-        <span>{{ t('sidebar.left.batchRename') }}</span>
-      </div>
-      <div class="menu-item" :class="{ active: activePanel === 'duplicate-clean' }"
-        @click="selectFunction('duplicate-clean')">
-        <el-icon>
-          <DeleteFilled />
-        </el-icon>
-        <span>{{ t('sidebar.left.duplicateClean') }}</span>
-      </div>
-      <div class="menu-item" :class="{ active: activePanel === 'cleanup' }" @click="selectFunction('cleanup')">
-        <el-icon>
-          <Delete />
-        </el-icon>
-        <span>{{ t('sidebar.left.associatedCleanup') }}</span>
-      </div>
-
-      <div class="menu-group-title">{{ t('sidebar.left.groupPhoto') }}</div>
-      <div class="menu-item" :class="{ active: activePanel === 'fix-date' }" @click="selectFunction('fix-date')">
-        <el-icon>
-          <Calendar />
-        </el-icon>
-        <span>{{ t('sidebar.left.fixDate') }}</span>
-      </div>
-      <div class="menu-item" :class="{ active: activePanel === 'exif-clean' }" @click="selectFunction('exif-clean')">
-        <el-icon>
-          <Hide />
-        </el-icon>
-        <span>{{ t('sidebar.left.exifClean') }}</span>
-      </div>
-      <div class="menu-item" :class="{ active: activePanel === 'write-gps' }" @click="selectFunction('write-gps')">
-        <el-icon>
-          <Location />
-        </el-icon>
-        <span>{{ t('sidebar.left.writeGps') }}</span>
-      </div>
-      <div class="menu-item" :class="{ active: activePanel === 'ai-classify' }" @click="selectFunction('ai-classify')">
-        <el-icon>
-          <MagicStick />
-        </el-icon>
-        <span>{{ t('sidebar.left.aiClassify') }}</span>
-      </div>
-
-      <div class="menu-item" :class="{ active: activePanel === 'log-view' }" @click="selectFunction('log-view')">
-        <el-icon>
-          <Document />
-        </el-icon>
-        <span>{{ t('sidebar.left.logView') }}</span>
-      </div>
+      <template v-for="item in menuItems" :key="item.panel ?? item.group">
+        <div v-if="item.group" class="menu-group-title">{{ t(item.group) }}</div>
+        <div v-else class="menu-item" :class="{ active: activePanel === item.panel }" role="button" tabindex="0"
+          @click="selectFunction(item.panel!)" @keydown.enter.prevent="selectFunction(item.panel!)"
+          @keydown.space.prevent="selectFunction(item.panel!)">
+          <el-icon>
+            <component :is="item.icon" />
+          </el-icon>
+          <span>{{ t(item.label!) }}</span>
+        </div>
+      </template>
     </div>
 
     <div class="menu-footer">
-      <div class="menu-item" :class="{ active: activePanel === 'settings' }" @click="selectFunction('settings')">
+      <div class="menu-item" :class="{ active: activePanel === 'settings' }" role="button" tabindex="0"
+        @click="selectFunction('settings')" @keydown.enter.prevent="selectFunction('settings')"
+        @keydown.space.prevent="selectFunction('settings')">
         <el-icon>
           <Setting />
         </el-icon>
@@ -83,12 +28,34 @@
 </template>
 
 <script setup lang="ts">
-import { inject, type Ref } from 'vue'
+import { inject, type Component, type Ref } from 'vue'
 import { t } from '@/i18n'
 import type { FunctionPanel } from '@/types'
 import { HomeFilled, FolderOpened, EditPen, DeleteFilled, Delete, Calendar, Hide, Location, MagicStick, Document, Setting } from '@element-plus/icons-vue'
 
 const activePanel = inject<Ref<FunctionPanel>>('activePanel')!
+
+interface MenuItem {
+  panel?: FunctionPanel
+  label?: string
+  icon?: Component
+  group?: string
+}
+
+const menuItems: MenuItem[] = [
+  { panel: 'home', label: 'sidebar.left.home', icon: HomeFilled },
+  { group: 'sidebar.left.groupCommon' },
+  { panel: 'file-organize', label: 'sidebar.left.fileOrganize', icon: FolderOpened },
+  { panel: 'batch-rename', label: 'sidebar.left.batchRename', icon: EditPen },
+  { panel: 'duplicate-clean', label: 'sidebar.left.duplicateClean', icon: DeleteFilled },
+  { panel: 'cleanup', label: 'sidebar.left.associatedCleanup', icon: Delete },
+  { group: 'sidebar.left.groupPhoto' },
+  { panel: 'fix-date', label: 'sidebar.left.fixDate', icon: Calendar },
+  { panel: 'exif-clean', label: 'sidebar.left.exifClean', icon: Hide },
+  { panel: 'write-gps', label: 'sidebar.left.writeGps', icon: Location },
+  { panel: 'ai-classify', label: 'sidebar.left.aiClassify', icon: MagicStick },
+  { panel: 'log-view', label: 'sidebar.left.logView', icon: Document },
+]
 
 function selectFunction(id: FunctionPanel) {
   activePanel.value = id
@@ -128,13 +95,13 @@ function selectFunction(id: FunctionPanel) {
   color: var(--text);
 }
 
-.menu-item.active {
-  background: var(--panel-2-hover);
-  color: var(--white);
+.menu-item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
-:root[data-theme='light'] .menu-item.active {
-  background: var(--text);
+.menu-item.active {
+  background: var(--panel-2-hover);
   color: var(--white);
 }
 

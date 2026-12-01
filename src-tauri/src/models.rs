@@ -83,6 +83,9 @@ pub struct OperationResult {
     pub success: bool,
     pub message: Option<String>,
     pub error: Option<String>,
+    /// 被操作的源文件路径，供前端按路径映射（顺序可能因取消/跳过而与请求不一致）
+    #[serde(default)]
+    pub source_path: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

@@ -98,13 +98,6 @@ impl LogManager {
         // 原子写入：避免进程崩溃时留下半截 JSON 让后续查询整批失败
         crate::fs_util::atomic_write(&file_path, &json).map_err(|e| format!("写入日志失败: {e}"))?;
 
-        let size_display = if size > 0 {
-            format!(" ({size} 字节)")
-        } else {
-            String::new()
-        };
-        println!("{action}{size_display}");
-
         Ok(entry)
     }
 

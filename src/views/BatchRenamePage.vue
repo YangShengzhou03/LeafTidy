@@ -9,7 +9,7 @@
         <div class="config-row">
           <div class="config-item">
             <label>{{ t('rename.timeSourceLabel') }}</label>
-            <el-select v-model="timeSource" :placeholder="t('rename.timeSourcePlaceholder')" style="width: 150px">
+            <el-select v-model="timeSource" :placeholder="t('rename.timeSourcePlaceholder')" class="form-control">
               <el-option :label="t('rename.timeSourceModified')" value="modified" />
               <el-option :label="t('rename.timeSourceCreated')" value="created" />
               <el-option :label="t('rename.timeSourceTaken')" value="taken" />
@@ -18,7 +18,7 @@
           </div>
           <div class="config-item">
             <label>{{ t('rename.startIndexLabel') }}</label>
-            <el-input-number v-model="startIndex" :min="1" :max="9999" controls-position="right" style="width: 120px" />
+            <el-input-number v-model="startIndex" :min="1" :max="9999" controls-position="right" class="form-control" />
           </div>
         </div>
         <div class="config-item">
@@ -63,21 +63,17 @@
       </div>
 
       <!-- 进度显示区域 -->
-      <div class="progress-panel" v-if="renaming">
-        <div class="progress-header">
-          <span class="progress-title">{{ t('rename.progressTitle') }}</span>
-          <span class="progress-percent">{{ progress.percentage.toFixed(1) }}%</span>
-        </div>
-        <el-progress :percentage="progress.percentage" :stroke-width="12" :show-text="false" class="progress-bar" />
-        <div class="progress-stats">
-          <span>{{ t('rename.progressTotal', { n: progress.total }) }}</span>
-          <span>{{ t('rename.progressProcessed', { n: progress.processed }) }}</span>
-        </div>
-        <div class="progress-current" v-if="progress.current_item">
-          <span class="current-label">{{ t('rename.progressCurrentLabel') }}</span>
-          <span class="current-file">{{ progress.current_item }}</span>
-        </div>
-      </div>
+      <ProgressPanel
+        v-if="renaming"
+        :title="t('rename.progressTitle')"
+        :percentage="progress.percentage"
+        :stats="[
+          { text: t('rename.progressTotal', { n: progress.total }) },
+          { text: t('rename.progressProcessed', { n: progress.processed }) },
+        ]"
+        :current-item="progress.current_item"
+        :current-label="t('rename.progressCurrentLabel')"
+      />
 
       <div class="action-bar">
         <el-button v-if="!renaming" type="primary" :disabled="!hasTag || workDirs.length === 0 || isProcessing"
@@ -103,7 +99,7 @@
             <span>{{ t('rename.failCountLabel', { n: failCount }) }}</span>
           </div>
           <div class="result-list">
-            <div v-for="result in failResults" :key="result.source_path" class="result-item fail">
+            <div v-for="result in failResults" :key="result.source_path" class="result-item error">
               <el-icon>
                 <CircleCloseFilled />
               </el-icon>
@@ -139,7 +135,7 @@
 
 <script setup lang="ts">
 import { ref, computed, inject, watch, type Ref, onMounted, onUnmounted } from 'vue'
-import { ElNotification } from 'element-plus'
+import { ElNotification, ElMessageBox } from 'element-plus'
 import { invoke } from '@tauri-apps/api/core'
 import { Document, Close, SuccessFilled, CircleCloseFilled, Calendar, Clock, Files, Sort, MapLocation, Camera, VideoCamera, Coin, Location } from '@element-plus/icons-vue'
 import { useFileOps } from '@/composables/useFileOps'
@@ -147,6 +143,8 @@ import { useOperationResults } from '@/composables/useOperationResults'
 import { t } from '@/i18n'
 import { useLog, type RenameLogOptions } from '@/composables/useLog'
 import { useBatchTask } from '@/composables/useBatchTask'
+import { toMessage } from '@/utils/toMessage'
+import ProgressPanel from '@/components/ProgressPanel.vue'
 import { TASK_EVENT, TASK_SCOPE } from '@/constants/tasks'
 import type { WorkDirectory, RenameResult, RenameRule, TaskProgress } from '@/types'
 
@@ -302,7 +300,7 @@ async function stopRename() {
     title: t('rename.notif.infoTitle'),
     message: t('rename.stopInProgress'),
     errorTitle: t('rename.notif.errorTitle'),
-    failed: (e) => t('rename.stopFailed', { msg: String(e) }),
+    failed: (e) => t('rename.stopFailed', { msg: toMessage(e) }),
   })
 }
 
@@ -317,6 +315,16 @@ async function startRename() {
   }
   if (!outputDir.value) {
     ElNotification({ type: 'warning', title: t('rename.notif.warningTitle'), message: t('rename.warnNoOutputDir') })
+    return
+  }
+
+  try {
+    await ElMessageBox.confirm(t('rename.confirm.message'), t('rename.confirm.title'), {
+      type: 'warning',
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel'),
+    })
+  } catch {
     return
   }
 
@@ -403,80 +411,7 @@ async function startRename() {
   font-size: 13px;
 }
 
-.result-list {
-  gap: 6px;
-  max-height: 200px;
-}
-
-.result-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: var(--panel-2);
-  border-radius: 6px;
-}
-
-.result-item .el-icon {
-  font-size: 14px;
-  flex-shrink: 0;
-}
-
-.result-item.success .el-icon {
-  color: var(--success);
-}
-
-.result-item.fail .el-icon {
-  color: var(--danger);
-}
-
 .result-name {
-  font-size: 12px;
-  color: var(--text);
   max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.result-name.clickable {
-  cursor: pointer;
-  transition: color 0.15s;
-}
-
-.result-name.clickable:hover {
-  color: var(--primary);
-}
-
-.result-arrow {
-  font-size: 12px;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.result-target {
-  font-size: 12px;
-  color: var(--primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  flex: 1;
-}
-
-.result-target.clickable {
-  cursor: pointer;
-  transition: opacity 0.15s;
-}
-
-.result-target.clickable:hover {
-  opacity: 0.7;
-}
-
-.result-item .result-error-inline {
-  font-size: 12px;
-  color: var(--danger);
-  flex-shrink: 0;
-  margin-left: auto;
 }
 </style>

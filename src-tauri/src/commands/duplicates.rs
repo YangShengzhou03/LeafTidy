@@ -22,9 +22,12 @@ pub async fn find_duplicates_async(
 
     let task_app = app.clone();
     let result = run_batch_task(scope::DUPLICATE, move |token| {
-        crate::duplicates::find_duplicates_with_progress(token, &paths, &detect_mode, |progress| {
-            let _ = task_app.emit(event::DUPLICATE_PROGRESS, progress);
-        })
+        crate::duplicates::find_duplicates_with_progress(
+            token,
+            &paths,
+            &detect_mode,
+            crate::tasks::throttled_emit(task_app, event::DUPLICATE_PROGRESS),
+        )
     })
     .await;
 
@@ -54,8 +57,6 @@ pub async fn clean_duplicates(
     paths: Vec<String>,
     use_trash: bool,
 ) -> Result<BatchOperationResult, String> {
-    use tauri::Emitter;
-
     log::warn!("清理重复文件: {} 个文件, 移至回收站: {use_trash}", paths.len());
 
     // 信任边界校验：只允许删除绝对路径的真实文件，拒绝目录
@@ -65,9 +66,12 @@ pub async fn clean_duplicates(
     // 否则任务运行期间托盘"退出程序"不会被拦截，可能导致删到一半退出。
     let task_app = app.clone();
     run_batch_task(scope::DUPLICATE_CLEAN, move |token| {
-        crate::duplicates::clean_duplicates_with_progress(token, &paths, use_trash, |progress| {
-            let _ = task_app.emit(event::DUPLICATE_CLEAN_PROGRESS, progress);
-        })
+        crate::duplicates::clean_duplicates_with_progress(
+            token,
+            &paths,
+            use_trash,
+            crate::tasks::throttled_emit(task_app, event::DUPLICATE_CLEAN_PROGRESS),
+        )
     })
     .await
 }

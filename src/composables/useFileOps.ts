@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { ElNotification } from 'element-plus'
 import { t } from '@/i18n'
 import type { DirectoryStats } from '@/types'
+import { toMessage } from '@/utils/toMessage'
 
 // 解码类功能（AI 分类）可用图片格式：后端 image crate 无法解码 RAW/HEIC，故不收入
 const IMAGE_EXTENSIONS = /\.(jpg|jpeg|png|gif|bmp|webp|tiff|tif)$/i
@@ -42,8 +43,8 @@ export function useFileOps() {
     if (!path) return
     try {
       await invoke('open_in_explorer', { path })
-    } catch (e: any) {
-      ElNotification({ type: 'error', title: t('app.error'), message: t('app.openFileFailed', { msg: String(e) }) })
+    } catch (e) {
+      ElNotification({ type: 'error', title: t('app.error'), message: t('app.openFileFailed', { msg: toMessage(e) }) })
     }
   }
 
