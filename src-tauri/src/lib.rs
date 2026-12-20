@@ -185,7 +185,6 @@ pub fn run() {
             commands::files::get_directory_stats,
             commands::files::open_in_explorer,
             commands::files::open_url,
-            commands::files::move_files_batch,
             commands::files::get_thumbnails_batch,
             commands::files::get_face_thumbnail,
             commands::geocode::is_geocoder_ready,

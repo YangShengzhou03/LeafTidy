@@ -223,9 +223,9 @@ const dict: Dict = {
     en: 'File and Photo Data',
   },
   'legal.privacy.s5l1b': {
-    'zh-CN': '：仅在您明确选择待处理目录、选择输出目录并点击执行后，本应用才在本地读取相应文件，进行整理、重命名、删除、元数据修改（如 EXIF 拍摄时间、GPS 坐标、隐私信息清除）等操作。处理结果写入您指定的本地输出目录，源文件默认保留',
-    'zh-TW': '：僅在您明確選擇待處理目錄、選擇輸出目錄並點擊執行後，本應用才在本機讀取相應檔案，進行整理、重新命名、刪除、中繼資料修改（如 EXIF 拍攝時間、GPS 座標、隱私資訊清除）等操作。處理結果寫入您指定的本機輸出目錄，來源檔案預設保留',
-    en: ': only after you explicitly select the directory to be processed, select an output directory, and click to execute will the Application read the corresponding files locally and perform operations such as organizing, renaming, deleting, and metadata modification (such as EXIF capture time, GPS coordinates, and removal of privacy information). The results are written to the local output directory you specify, and source files are retained by default',
+    'zh-CN': '：仅在您明确选择待处理目录并点击执行后，本应用才会读取相应文件。整理、重命名、元数据处理、AI 分类与人脸归档会将结果复制到您指定的输出目录，源文件保持不变；重复文件清理与低质图片清理会按您的选择将源文件移入回收站、永久删除',
+    'zh-TW': '：僅在您明確選擇待處理目錄並點擊執行後，本應用才會讀取相應檔案。整理、重新命名、中繼資料處理、AI 分類與人臉歸檔會將結果複製到您指定的輸出目錄，來源檔案保持不變；重複檔案清理與低品質圖片清理會按您的選擇將來源檔案移至資源回收筒、永久刪除',
+    en: ': only after you explicitly select the directory to be processed and click to execute will the Application read the corresponding files. Organizing, renaming, metadata processing, AI classification, and face archiving copy results to the output directory you specify and leave source files unchanged; duplicate cleanup and low-quality cleanup move source files to the recycle bin or permanently delete them according to your choice',
   },
   'legal.privacy.s5l2a': {
     'zh-CN': '目录与界面偏好设置',
@@ -357,9 +357,9 @@ const dict: Dict = {
     en: 'every file operation requires you to explicitly select directories in the interface and actively click to execute; there are no silent background operations',
   },
   'legal.privacy.s9l2': {
-    'zh-CN': '整理、脱敏、修复等破坏性风险较高的操作默认将结果写入独立的输出目录，源文件保持原样',
-    'zh-TW': '整理、去識別化、修復等破壞性風險較高的操作預設將結果寫入獨立的輸出目錄，來源檔案保持原樣',
-    en: 'operations carrying a higher risk of destruction, such as organizing, sanitization, and repair, write their results to a separate output directory by default, leaving source files untouched',
+    'zh-CN': '整理、重命名、脱敏、修复、AI 分类与人脸归档等操作会将结果写入您指定的输出目录，源文件保持原样；重复文件清理与低质图片清理属于删除类操作，会按您的选择移入回收站或永久删除源文件',
+    'zh-TW': '整理、重新命名、去識別化、修復、AI 分類與人臉歸檔等操作會將結果寫入您指定的輸出目錄，來源檔案保持原樣；重複檔案清理與低品質圖片清理屬於刪除類操作，會按您的選擇移至資源回收筒或永久刪除來源檔案',
+    en: 'operations such as organizing, renaming, sanitization, repair, AI classification, and face archiving write results to the output directory you specify and leave source files untouched; duplicate cleanup and low-quality cleanup are destructive operations that move, permanently delete, or relocate source files according to your choice',
   },
   'legal.privacy.s9l3': {
     'zh-CN': '每一步操作均生成详细的本地日志，方便您追溯和复核',
@@ -451,9 +451,9 @@ const dict: Dict = {
     en: '13. Disclaimer and Risk Notice',
   },
   'legal.privacy.s13p1': {
-    'zh-CN': '文件操作具有一定固有风险。尽管本应用在设计中默认保留源文件并记录操作日志，您仍应注意：',
-    'zh-TW': '檔案操作具有一定固有風險。儘管本應用在設計中預設保留來源檔案並記錄操作日誌，您仍應注意：',
-    en: 'File operations carry certain inherent risks. Although the Application is designed to retain source files and record operation logs by default, you should still take note of the following:',
+    'zh-CN': '文件操作具有一定固有风险。尽管本应用在整理、重命名、元数据处理、分类与归档等操作中保留源文件，并记录操作日志，您仍应注意：',
+    'zh-TW': '檔案操作具有一定固有風險。儘管本應用在整理、重新命名、中繼資料處理、分類與歸檔等操作中保留來源檔案，並記錄操作日誌，您仍應注意：',
+    en: 'File operations carry certain inherent risks. Although the Application keeps source files for organizing, renaming, metadata processing, classification, and archiving, and records operation logs, you should still take note of the following:',
   },
   'legal.privacy.s13l1': {
     'zh-CN': '批量操作前请确认已选定正确的目录与输出位置',

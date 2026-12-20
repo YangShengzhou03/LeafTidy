@@ -57,7 +57,7 @@ const dict: Dict = {
   'organize.notify.cancelled': { 'zh-CN': '整理操作已取消', 'zh-TW': '整理操作已取消', en: 'Organize operation cancelled' },
   'organize.notify.failed': { 'zh-CN': '整理失败: {msg}', 'zh-TW': '整理失敗: {msg}', en: 'Organize failed: {msg}' },
   'organize.confirm.title': { 'zh-CN': '确认执行', 'zh-TW': '確認執行', en: 'Confirm' },
-  'organize.confirm.message': { 'zh-CN': '此操作会把文件移动到目标目录且不可自动撤销，确定继续吗？', 'zh-TW': '此操作會把檔案移動到目標目錄且不可自動復原，確定繼續嗎？', en: 'This will move files to the target folder and cannot be undone automatically. Continue?' },
+  'organize.confirm.message': { 'zh-CN': '此操作会把文件复制到目标目录，原文件保留。确定继续吗？', 'zh-TW': '此操作會把檔案複製到目標目錄，原檔案保留。確定繼續嗎？', en: 'This will copy files to the target folder and keep the originals. Continue?' },
 }
 
 export default dict

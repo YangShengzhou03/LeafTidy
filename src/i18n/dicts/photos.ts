@@ -399,9 +399,9 @@ const dict: Dict = {
     en: 'Confirm',
   },
   'exif.confirm.message': {
-    'zh-CN': '此操作会清除照片中的隐私元数据且不可自动恢复，确定继续吗？',
-    'zh-TW': '此操作會清除照片中的隱私中繼資料且不可自動還原，確定繼續嗎？',
-    en: 'This will strip private metadata from photos and cannot be undone automatically. Continue?',
+    'zh-CN': '此操作会把去除隐私元数据的副本写入保存位置，原图不会被修改，确定继续吗？',
+    'zh-TW': '此操作會把去除隱私中繼資料的副本寫入儲存位置，原圖不會被修改，確定繼續嗎？',
+    en: 'A copy with private metadata stripped will be written to the save location. The original is left untouched. Continue?',
   },
   'fixDate.confirm.title': {
     'zh-CN': '确认执行',
@@ -409,9 +409,9 @@ const dict: Dict = {
     en: 'Confirm',
   },
   'fixDate.confirm.message': {
-    'zh-CN': '此操作会覆盖照片原有的拍摄时间（EXIF）且不可自动撤销，确定继续吗？',
-    'zh-TW': '此操作會覆寫照片原有的拍攝時間（EXIF）且不可自動復原，確定繼續嗎？',
-    en: 'This will overwrite the original EXIF date taken and cannot be undone automatically. Continue?',
+    'zh-CN': '此操作会把修复拍摄时间后的副本写入保存位置，原图不会被修改，确定继续吗？',
+    'zh-TW': '此操作會把修復拍攝時間後的副本寫入儲存位置，原圖不會被修改，確定繼續嗎？',
+    en: 'A copy with corrected EXIF date taken will be written to the save location. The original is left untouched. Continue?',
   },
   'gps.confirm.title': {
     'zh-CN': '确认执行',
@@ -419,9 +419,9 @@ const dict: Dict = {
     en: 'Confirm',
   },
   'gps.confirm.message': {
-    'zh-CN': '此操作会写入 GPS 坐标并覆盖原有地理信息（EXIF）且不可自动撤销，确定继续吗？',
-    'zh-TW': '此操作會寫入 GPS 座標並覆寫原有地理資訊（EXIF）且不可自動復原，確定繼續嗎？',
-    en: 'This will write GPS coordinates, overwriting existing EXIF location data, and cannot be undone automatically. Continue?',
+    'zh-CN': '此操作会把写入 GPS 坐标后的副本写入保存位置，原图不会被修改，确定继续吗？',
+    'zh-TW': '此操作會把寫入 GPS 座標後的副本寫入儲存位置，原圖不會被修改，確定繼續嗎？',
+    en: 'A copy with GPS coordinates written will be saved to the save location. The original is left untouched. Continue?',
   },
   // 日志操作名
   'exif.log.clean': {

@@ -30,12 +30,6 @@
               <span class="option-name">{{ opt.label }}</span>
             </div>
           </div>
-          <div v-if="handleMode === 'move' && !outputDir" class="move-dir-warning">
-            <el-icon>
-              <Warning />
-            </el-icon>
-            <span>{{ t('dup.setOutDirFirst') }}</span>
-          </div>
         </div>
       </div>
 
@@ -152,7 +146,7 @@
 import { ref, computed, inject, type Ref } from 'vue'
 import { ElMessageBox, ElNotification } from 'element-plus'
 import { invoke } from '@tauri-apps/api/core'
-import { Star, Document, CircleCheck, Warning, Search, ScaleToOriginal, Check, Picture, Delete, FolderOpened, Close } from '@element-plus/icons-vue'
+import { Star, Document, CircleCheck, Search, ScaleToOriginal, Check, Picture, Delete, Close } from '@element-plus/icons-vue'
 import { t } from '@/i18n'
 import LazyThumb from '@/components/LazyThumb.vue'
 import ProgressPanel from '@/components/ProgressPanel.vue'
@@ -164,7 +158,6 @@ import { TASK_EVENT, TASK_SCOPE } from '@/constants/tasks'
 import type { WorkDirectory, DuplicateScanResult, DuplicateGroup, BatchOperationResult, TaskProgress } from '@/types'
 
 const workDirs = inject<Ref<WorkDirectory[]>>('workDirs')!
-const outputDir = inject<Ref<string>>('outputDir')!
 const isProcessing = inject<Ref<boolean>>('isProcessing')!
 
 const { formatSize, openFile } = useFileOps()
@@ -185,8 +178,8 @@ const { running: scanning, progress: scanProgress, run: runScan, cancel } = useB
 
 // 清理/移动与扫描分开作用域：点"终止清理"只取消删除任务，不会误伤扫描
 const { running: cleaning, progress: cleanProgress, run: runClean, cancel: cancelClean } = useBatchTask<TaskProgress>({
-  scope: [TASK_SCOPE.duplicateClean, TASK_SCOPE.move],
-  event: [TASK_EVENT.duplicateCleanProgress, TASK_EVENT.moveProgress],
+  scope: TASK_SCOPE.duplicateClean,
+  event: TASK_EVENT.duplicateCleanProgress,
   initialProgress: () => ({ total: 0, processed: 0, current_item: undefined, percentage: 0 }),
 })
 
@@ -199,7 +192,6 @@ const detectOptions = computed(() => [
 
 const handleOptions = computed(() => [
   { value: 'trash', label: t('dup.optTrash'), icon: Delete },
-  { value: 'move', label: t('dup.optMove'), icon: FolderOpened },
   { value: 'delete', label: t('dup.optDelete'), icon: Close, danger: true },
 ])
 
@@ -260,7 +252,6 @@ async function startScan() {
   }
   const handleModeLabel: Record<string, string> = {
     trash: '移至回收站',
-    move: '移动到目录',
     delete: '直接删除',
   }
 
@@ -379,14 +370,13 @@ async function confirmCleanGroup(group: DuplicateGroup) {
     ElNotification({ type: 'warning', title: t('dup.warning'), message: t('dup.selectFileFirst') })
     return
   }
-  if (handleMode.value !== 'move') paths = keepOnePerGroup(paths)
+  paths = keepOnePerGroup(paths)
   if (paths.length === 0) {
     ElNotification({ type: 'warning', title: t('dup.warning'), message: t('dup.selectFileFirst') })
     return
   }
 
-  const actionText = handleMode.value === 'trash' ? t('dup.optTrash') :
-    handleMode.value === 'delete' ? t('dup.optDelete') : t('dup.actionMove')
+  const actionText = t(handleMode.value === 'trash' ? 'dup.optTrash' : 'dup.optDelete')
   const pathSet = new Set(paths)
   let selectedSize = group.files
     .filter(f => pathSet.has(f.path))
@@ -417,9 +407,8 @@ async function confirmCleanGroup(group: DuplicateGroup) {
 async function confirmCleanSelected() {
   if (selectedFiles.value.length === 0) return
 
-  const actionText = handleMode.value === 'trash' ? t('dup.optTrash') :
-    handleMode.value === 'delete' ? t('dup.optDelete') : t('dup.actionMove')
-  const paths = handleMode.value === 'move' ? selectedFiles.value : keepOnePerGroup(selectedFiles.value)
+  const actionText = t(handleMode.value === 'trash' ? 'dup.optTrash' : 'dup.optDelete')
+  const paths = keepOnePerGroup(selectedFiles.value)
   if (paths.length === 0) return
 
   try {
@@ -441,23 +430,14 @@ async function confirmCleanSelected() {
 
 async function cleanDuplicates(paths: string[]) {
   if (paths.length === 0) return
-
-  const mode = handleMode.value
-  const isMove = mode === 'move'
-  if (isMove && !outputDir.value) {
-    ElNotification({ type: 'warning', title: t('dup.warning'), message: t('dup.setOutDirFirst') })
-    return
-  }
+  const useTrash = handleMode.value === 'trash'
 
   await runClean(async () => {
-    return isMove
-      ? await invoke<BatchOperationResult>('move_files_batch', { sources: paths, target: outputDir.value })
-      : await invoke<BatchOperationResult>('clean_duplicates', { paths, useTrash: mode === 'trash' })
+    return await invoke<BatchOperationResult>('clean_duplicates', { paths, useTrash })
   }, {
     onSuccess: async (res) => {
       const results: FileResult[] = res.results.map(r => ({
         source_path: r.source_path || '',
-        target_path: isMove && r.success ? outputDir.value : undefined,
         success: r.success,
         error: r.error,
       }))
@@ -467,7 +447,7 @@ async function cleanDuplicates(paths: string[]) {
         ElNotification({
           type: 'success',
           title: t('dup.success'),
-          message: t(isMove ? 'dup.movedCount' : 'dup.cleanedCount', { n: res.success_count }),
+          message: t('dup.cleanedCount', { n: res.success_count }),
         })
         // 只从分组结果中移除真正成功的文件，失败的保留以便用户重试
         removeFromScanResult(results.filter(r => r.success).map(r => r.source_path))
@@ -476,16 +456,16 @@ async function cleanDuplicates(paths: string[]) {
         ElNotification({
           type: 'warning',
           title: t('dup.warning'),
-          message: t(isMove ? 'dup.moveFailCount' : 'dup.cleanFailCount', { n: res.fail_count }),
+          message: t('dup.cleanFailCount', { n: res.fail_count }),
         })
       }
     },
     onCancelled: async () => {
-      await logCancelledOperation('duplicate_clean', paths.join(', '), `${t(isMove ? 'dup.log.move' : 'dup.log.clean')} - ${t('common.cancel')}`)
-      ElNotification({ type: 'info', title: t('dup.tip'), message: t(isMove ? 'dup.moveCancelled' : 'dup.cleanCancelled') })
+      await logCancelledOperation('duplicate_clean', paths.join(', '), `${t('dup.log.clean')} - ${t('common.cancel')}`)
+      ElNotification({ type: 'info', title: t('dup.tip'), message: t('dup.cleanCancelled') })
     },
     onError: (errMsg) => {
-      ElNotification({ type: 'error', title: t('dup.error'), message: t(isMove ? 'dup.moveFailed' : 'dup.cleanFailed', { e: errMsg }) })
+      ElNotification({ type: 'error', title: t('dup.error'), message: t('dup.cleanFailed', { e: errMsg }) })
     },
   })
 }
@@ -564,22 +544,6 @@ async function cleanDuplicates(paths: string[]) {
 .option-chip.danger.active .el-icon,
 .option-chip.danger.active .option-name {
   color: var(--danger);
-}
-
-.move-dir-warning {
-  margin-top: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  background: rgba(var(--danger-rgb), 0.15);
-  border-radius: 6px;
-  color: var(--danger);
-  font-size: 13px;
-}
-
-.move-dir-warning .el-icon {
-  font-size: 16px;
 }
 
 /* 重复文件组 */

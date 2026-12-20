@@ -15,9 +15,9 @@ const dict: Dict = {
 
   'about.s2.title': { 'zh-CN': '核心功能与工作原理', 'zh-TW': '核心功能與工作原理', en: 'Features & How It Works' },
   'about.s2l1a': { 'zh-CN': '文件整理：', 'zh-TW': '檔案整理：', en: 'File organizing: ' },
-  'about.s2l1b': { 'zh-CN': '扫描所选文件夹后，按照你选定的规则（类型、日期、大小等）计算每个文件的目标位置，再安全移动或复制，重名文件自动加序号，不会覆盖。',
-    'zh-TW': '掃描所選資料夾後，按照你選定的規則（類型、日期、大小等）計算每個檔案的目標位置，再安全移動或複製，重名檔案自動加序號，不會覆蓋。',
-    en: 'Scans the selected folders, computes a target location per file based on your rules (type, date, size, etc.), then moves or copies safely. Name conflicts get a numeric suffix — nothing is overwritten.' },
+  'about.s2l1b': { 'zh-CN': '扫描所选文件夹后，按照你选定的规则（类型、日期、大小等）计算每个文件的目标位置，再安全复制到目标目录，原文件保留，重名文件自动加序号，不会覆盖。',
+    'zh-TW': '掃描所選資料夾後，按照你選定的規則（類型、日期、大小等）計算每個檔案的目標位置，再安全複製到目標目錄，原檔案保留，重名檔案自動加序號，不會覆蓋。',
+    en: 'Scans the selected folders, computes a target location per file based on your rules (type, date, size, etc.), then copies them safely to the target folder. Originals are kept and name conflicts get a numeric suffix — nothing is overwritten.' },
   'about.s2l2a': { 'zh-CN': '批量重命名：', 'zh-TW': '批次重新命名：', en: 'Batch rename: ' },
   'about.s2l2b': { 'zh-CN': '按模板替换文件名，可插入序号、日期等占位符，实时预览改名效果，确认后才执行。',
     'zh-TW': '按範本替換檔名，可插入序號、日期等佔位符，即時預覽改名效果，確認後才執行。',

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use crate::file_ops;
 use crate::image_util;
-use crate::models::{BatchOperationResult, DirectoryStats, FaceCrop, FileEntry};
+use crate::models::{DirectoryStats, FaceCrop, FileEntry};
 
 /// 批量生成缩略图：一次 IPC + 一次 `spawn_blocking` 处理多个路径，避免每张图单独穿越 IPC 边界。
 /// 返回成功生成的 path → data URL 映射（失败的路径直接跳过）。
@@ -91,47 +91,6 @@ pub async fn get_directory_stats(paths: Vec<String>) -> Result<DirectoryStats, S
     if let Ok(ref stats) = result {
         log::info!("目录统计: {} 文件, {} 目录, {} 字节", stats.total_files, stats.total_dirs, stats.total_size);
     }
-    result
-}
-
-#[allow(clippy::needless_pass_by_value)]
-#[tauri::command]
-/// 批量移动文件。
-///
-/// # Errors
-///
-/// - 目标或源路径不是绝对路径、源包含目录
-/// - 移动失败或任务被取消
-pub async fn move_files_batch(
-    app: tauri::AppHandle,
-    sources: Vec<String>,
-    target: String,
-) -> Result<BatchOperationResult, String> {
-    use crate::tasks::{event, scope};
-
-    log::info!("批量移动: {} 个文件 -> {target}", sources.len());
-
-    // 信任边界校验：移动会删除源文件，只接受绝对路径文件；目标目录必须是绝对路径
-    crate::fs_util::ensure_absolute_dir(&target)?;
-    crate::fs_util::ensure_absolute_non_dirs(&sources)?;
-
-    // 移动会删除源文件，属于不可逆操作：走任务骨架以获得取消与退出保护
-    let task_app = app.clone();
-    let result = crate::commands::run_batch_task(scope::MOVE, move |token| {
-        crate::file_ops::move_files_batch(
-            token,
-            &sources,
-            &target,
-            crate::tasks::throttled_emit(task_app, event::MOVE_PROGRESS),
-        )
-    })
-    .await;
-
-    match &result {
-        Ok(r) => log::info!("批量移动完成: {}/{} 个文件", r.success_count, r.total),
-        Err(e) => log::error!("移动失败: {e}"),
-    }
-
     result
 }
 

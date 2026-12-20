@@ -60,6 +60,40 @@ pub struct ImageClassifier {
     input_size: u32,
     /// 是否内置 `ImageNet` 模型：自定义模型的输出类别与 `ImageNet` 无关，不能套用其标签
     is_builtin: bool,
+    /// 模型 metadata 自带的类别表；解析失败时为空，回退到内置标准表
+    labels: Vec<String>,
+}
+
+/// 解析 Ultralytics 导出的 `names` 字典字符串，例如 `{0: 'tench', 1: 'goldfish', ...}`。
+///
+/// 下标必须从 0 连续递增，否则按位取值会整体错位，此时返回 `None` 交由调用方回退。
+fn parse_names_dict(raw: &str) -> Option<Vec<String>> {
+    let body = raw.trim().strip_prefix('{')?.strip_suffix('}')?;
+    let mut pairs: Vec<(usize, String)> = Vec::new();
+    for part in body.split(", ") {
+        let (idx, name) = part.split_once(": ")?;
+        let idx: usize = idx.trim().parse().ok()?;
+        let name = name.trim().trim_matches('\'');
+        if name.is_empty() {
+            return None;
+        }
+        pairs.push((idx, name.to_string()));
+    }
+    pairs.sort_by_key(|(idx, _)| *idx);
+    if pairs.is_empty() || pairs.iter().enumerate().any(|(pos, (idx, _))| pos != *idx) {
+        return None;
+    }
+    Some(pairs.into_iter().map(|(_, name)| name).collect())
+}
+
+/// 读取模型 metadata 中的类别表；模型未携带或格式异常时返回空表。
+fn labels_from_session(session: &Session) -> Vec<String> {
+    session
+        .metadata()
+        .ok()
+        .and_then(|meta| meta.custom("names"))
+        .and_then(|raw| parse_names_dict(&raw))
+        .unwrap_or_default()
 }
 
 impl ImageClassifier {
@@ -69,7 +103,7 @@ impl ImageClassifier {
             .with_optimization_level(GraphOptimizationLevel::Level3)?
             .with_intra_threads(2)?
             .commit_from_file(model_path.as_ref())?;
-        Ok(Self { session: Mutex::new(session), input_size, is_builtin: false })
+        Ok(Self { session: Mutex::new(session), input_size, is_builtin: false, labels: Vec::new() })
     }
 
     /// 从内存字节创建分类器（内置模型）
@@ -78,7 +112,8 @@ impl ImageClassifier {
             .with_optimization_level(GraphOptimizationLevel::Level3)?
             .with_intra_threads(2)?
             .commit_from_memory(model_bytes)?;
-        Ok(Self { session: Mutex::new(session), input_size, is_builtin: true })
+        let labels = labels_from_session(&session);
+        Ok(Self { session: Mutex::new(session), input_size, is_builtin: true, labels })
     }
 
     /// 对单张图片进行分类
@@ -144,10 +179,14 @@ impl ImageClassifier {
             .max_by(|a, b| a.1.partial_cmp(b.1).unwrap_or(std::cmp::Ordering::Less))
             .expect("probs non-empty when scores non-empty");
 
-        // 内置模型输出 ImageNet 类别；自定义模型类别体系未知，只能用序号占位，
+        // 内置模型输出 ImageNet 类别；优先用模型 metadata 自带的类别表，缺失时回退标准表。
+        // 自定义模型类别体系未知，只能用序号占位，
         // 否则会把“猫”之类的标签错贴到用户自己训练的分类上。
         let label = if self.is_builtin {
-            imagenet_labels::label(max_idx).to_string()
+            self.labels
+                .get(max_idx)
+                .cloned()
+                .unwrap_or_else(|| imagenet_labels::label(max_idx).to_string())
         } else {
             format!("class_{max_idx}")
         };
@@ -368,7 +407,7 @@ fn copy_single_file(source: &str, category: &str, output_dir: &str, confidence: 
 
     let dest_str = final_dest.to_string_lossy().to_string();
 
-    std::fs::copy(source_path, &final_dest)
+    crate::fs_util::copy_file(source_path, &final_dest)
         .map_err(|e| format!("复制文件失败: {e}"))?;
 
     let msg = format!("[AI分类] 复制: {source} -> {dest_str} ({category}, {:.1}%)", confidence * 100.0);
@@ -384,6 +423,8 @@ pub fn validate_model<P: AsRef<Path>>(model_path: P) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     // 与 classify_image 中的判定逻辑保持一致
     fn to_probs(scores: Vec<f32>) -> Vec<f32> {
         let sum: f32 = scores.iter().sum();
@@ -407,5 +448,28 @@ mod tests {
         let probs = to_probs(vec![0.0, 5.0, 0.0]);
         assert!((probs[1] - 0.986).abs() < 1e-2, "logits 应正确 softmax，实际 {probs:?}");
         assert!((probs.iter().sum::<f32>() - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn parse_names_dict_reads_ultralytics_format() {
+        let names = parse_names_dict("{0: 'tench', 1: 'goldfish', 2: 'crane_(bird)'}").unwrap();
+        assert_eq!(names, vec!["tench", "goldfish", "crane_(bird)"]);
+    }
+
+    #[test]
+    fn parse_names_dict_rejects_gap_and_malformed() {
+        assert!(parse_names_dict("{0: 'a', 2: 'b'}").is_none(), "下标断层必须拒绝");
+        assert!(parse_names_dict("not a dict").is_none());
+        assert!(parse_names_dict("{0: ''}").is_none());
+    }
+
+    #[test]
+    fn builtin_model_metadata_provides_1000_labels() {
+        let classifier =
+            ImageClassifier::from_bytes(MODEL_NANO_BYTES, MODEL_NANO_INPUT_SIZE).expect("builtin model should load");
+        assert_eq!(classifier.labels.len(), 1000, "metadata names 必须是完整 1000 类");
+        assert_eq!(classifier.labels[132], "American_egret");
+        assert_eq!(classifier.labels[835], "sundial");
+        assert_eq!(classifier.labels[869], "trench_coat");
     }
 }

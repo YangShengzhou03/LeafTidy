@@ -11,7 +11,6 @@ pub mod scope {
     pub const RENAME: &str = "rename";
     pub const DUPLICATE: &str = "duplicate";
     pub const DUPLICATE_CLEAN: &str = "duplicate-clean";
-    pub const MOVE: &str = "move";
     pub const CLEANUP: &str = "cleanup";
     pub const CLEANUP_DELETE: &str = "cleanup-delete";
     pub const CLASSIFY: &str = "classify";
@@ -27,7 +26,6 @@ pub mod event {
     pub const RENAME_PROGRESS: &str = "rename-progress";
     pub const DUPLICATE_PROGRESS: &str = "duplicate-progress";
     pub const DUPLICATE_CLEAN_PROGRESS: &str = "duplicate-clean-progress";
-    pub const MOVE_PROGRESS: &str = "move-progress";
     pub const CLEANUP_SCAN_PROGRESS: &str = "lowquality-scan-progress";
     pub const CLEANUP_SCAN_RESULT: &str = "lowquality-scan-result";
     pub const CLEANUP_DELETE_PROGRESS: &str = "lowquality-delete-progress";

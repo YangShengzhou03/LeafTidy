@@ -32,7 +32,7 @@ const dict: Dict = {
   'lq.selectAll': { 'zh-CN': '全选', 'zh-TW': '全選', en: 'Select All' },
   'lq.clearSelection': { 'zh-CN': '取消选择', 'zh-TW': '取消選取', en: 'Clear Selection' },
   'lq.deleteSelected': { 'zh-CN': '删除图片', 'zh-TW': '刪除圖片', en: 'Delete Images' },
-  'lq.confirmDeleteSelected': { 'zh-CN': '删除选中的 {n} 张图片？', 'zh-TW': '刪除選取的 {n} 張圖片？', en: 'Delete {n} selected images?' },
+  'lq.confirmDeleteSelected': { 'zh-CN': '将选中的 {n} 张图片移入回收站？', 'zh-TW': '將選取的 {n} 張圖片移至資源回收筒？', en: 'Move {n} selected images to the recycle bin?' },
   'lq.tip': { 'zh-CN': '提示', 'zh-TW': '提示', en: 'Notice' },
   'lq.success': { 'zh-CN': '成功', 'zh-TW': '成功', en: 'Success' },
   'lq.warning': { 'zh-CN': '提示', 'zh-TW': '提示', en: 'Notice' },

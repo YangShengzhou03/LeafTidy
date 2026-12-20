@@ -79,15 +79,20 @@ const dict: Dict = {
     'zh-TW': '共 {n} 張圖片',
     'en': '{n} images total',
   },
+  'ai.result.processedTotal': {
+    'zh-CN': '本次共处理 {n} 张照片',
+    'zh-TW': '本次共處理 {n} 張照片',
+    'en': 'Processed {n} photos in total',
+  },
   'ai.result.categoryCount': {
     'zh-CN': '{cat}: {n} 张',
     'zh-TW': '{cat}: {n} 張',
     'en': '{cat}: {n} images',
   },
   'ai.result.otherCategories': {
-    'zh-CN': '其他',
-    'zh-TW': '其他',
-    'en': 'Other',
+    'zh-CN': '其余类别',
+    'zh-TW': '其餘類別',
+    'en': 'Other categories',
   },
   'ai.result.confidence': {
     'zh-CN': '置信度: {p}%',
@@ -217,6 +222,11 @@ const dict: Dict = {
     'zh-CN': '请先在首页设置保存位置',
     'zh-TW': '請先在首頁設定儲存位置',
     en: 'Set the save location on the home page first',
+  },
+  'ai.face.archiveDuplicateConfirm': {
+    'zh-CN': '多人脸照片会复制到多个文件夹，继续？',
+    'zh-TW': '多人臉照片會複製到多個資料夾，繼續？',
+    en: 'Multi-face photos will be copied into multiple folders. Continue?',
   },
   'ai.face.archived': {
     'zh-CN': '已按人物归档 {n} 个文件',

@@ -1,4 +1,4 @@
-//! 按模板规则批量重命名（移动到目标目录并生成新文件名）。
+//! 按模板规则批量重命名（复制到目标目录并生成新文件名，原文件保留）。
 
 use std::fs;
 use std::path::Path;
@@ -37,6 +37,18 @@ fn rename_one_file(
         return (false, empty("源文件不存在".to_string()));
     }
 
+    // 输出目录与源文件同目录时拒绝：复制到同目录会留下原文件+副本两份，
+    // 违背"结果放新位置、原文件保留"的语义。
+    let same_dir = source_path
+        .parent()
+        .and_then(|p| fs::canonicalize(p).ok())
+        .zip(fs::canonicalize(target_path).ok())
+        .is_some_and(|(a, b)| a == b);
+    if same_dir {
+        log::warn!("输出目录与源文件同目录，跳过: {path_str}");
+        return (false, empty("输出目录不能与源文件所在目录相同".to_string()));
+    }
+
     let metadata = match fs::metadata(source_path) {
         Ok(m) => m,
         Err(e) => {
@@ -56,26 +68,12 @@ fn rename_one_file(
     let new_name_base = build_rename(&original_name, &metadata, rule, index, source_path);
     let new_name = format!("{new_name_base}{extension}");
 
-    // 目标与源是同一路径（改为同名）时不做任何操作，避免自己复制出重名副本。
-    // 词法相等之外，Windows 大小写不敏感时路径不同但指向同一文件，也需按同一路径处理。
-    let desired_path = target_path.join(&new_name);
-    let same_file = desired_path == source_path
-        || match (fs::canonicalize(&desired_path), fs::canonicalize(source_path)) {
-            (Ok(a), Ok(b)) => a == b,
-            _ => false,
-        };
-    let (final_name, final_target_path) = if same_file {
-        (new_name, desired_path)
-    } else {
-        crate::fs_util::resolve_duplicate_filename(target_path, &new_name)
-    };
+    // 同名文件不能静默覆盖，自动追加 _1/_2 后缀
+    let (final_name, final_target_path) =
+        crate::fs_util::resolve_duplicate_filename(target_path, &new_name);
     let target_path_str = final_target_path.to_string_lossy().to_string();
 
-    let op = if final_target_path == source_path {
-        Ok(())
-    } else {
-        crate::fs_util::move_file(source_path, &final_target_path)
-    };
+    let op = crate::fs_util::copy_file(source_path, &final_target_path);
 
     match op {
         Ok(()) => {
@@ -92,7 +90,7 @@ fn rename_one_file(
             )
         }
         Err(e) => {
-            log::error!("移动失败 {path_str} -> {target_path_str}: {e}");
+            log::error!("复制失败 {path_str} -> {target_path_str}: {e}");
             (
                 false,
                 RenameResult {
@@ -100,7 +98,7 @@ fn rename_one_file(
                     new_name: final_name,
                     target_path: target_path_str,
                     success: false,
-                    error: Some(format!("移动文件失败: {e}")),
+                    error: Some(format!("复制文件失败: {e}")),
                 },
             )
         }
@@ -308,6 +306,51 @@ fn get_date_from_time(
     Ok(time_str
         .get(0..10)
         .map_or_else(|| "未知日期".to_string(), |s| s.replace('-', "")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::TemplatePart;
+
+    fn rule() -> RenameRule {
+        RenameRule {
+            template_parts: vec![TemplatePart {
+                part_type: "name".to_string(),
+                value: String::new(),
+            }],
+            time_source: "modified".to_string(),
+            start_index: 0,
+        }
+    }
+
+    /// 重命名只复制到目标目录，源文件必须原样保留；同目录则拒绝，避免留下副本。
+    #[test]
+    fn rename_copies_and_never_touches_source() {
+        let token = crate::cancel::activate("test");
+        let root = std::env::temp_dir().join(format!("leaf-tidy-rename-{}", uuid::Uuid::new_v4()));
+        let src_dir = root.join("src");
+        let out_dir = root.join("out");
+        fs::create_dir_all(&src_dir).unwrap();
+        fs::create_dir_all(&out_dir).unwrap();
+        let src = src_dir.join("a.txt");
+        fs::write(&src, b"hello").unwrap();
+
+        // 同目录：拒绝，源文件保留，不产生副本
+        let (ok, _) = rename_one_file(&token, src.to_str().unwrap(), &src_dir, &rule(), 0);
+        assert!(!ok);
+        assert!(src.exists(), "源文件必须保留");
+        assert_eq!(fs::read_dir(&src_dir).unwrap().count(), 1, "同目录不得产生副本");
+
+        // 不同目录：复制，源文件保留，目标出现新文件
+        let (ok, result) = rename_one_file(&token, src.to_str().unwrap(), &out_dir, &rule(), 0);
+        assert!(ok, "跨目录应成功");
+        assert!(src.exists(), "源文件必须保留");
+        assert_eq!(fs::read(Path::new(&result.target_path)).unwrap(), b"hello");
+
+        crate::cancel::deactivate(&token);
+        fs::remove_dir_all(&root).unwrap();
+    }
 }
 
 fn get_time_of_day(

@@ -45,7 +45,7 @@ const dict: Dict = {
   'rename.warnNoTag': { 'zh-CN': '模板至少需要一个标签，纯分隔符无法命名', 'zh-TW': '模板至少需要一個標籤，純分隔符無法命名', en: 'The template needs at least one tag; separators alone cannot name files' },
   'rename.warnNoWorkDir': { 'zh-CN': '请先选择待整理文件夹', 'zh-TW': '請先選擇待整理資料夾', en: 'Select folders to organize first' },
   'rename.warnNoOutputDir': { 'zh-CN': '请先选择保存位置', 'zh-TW': '請先選擇儲存位置', en: 'Select a save location first' },
-  'rename.allSuccess': { 'zh-CN': '重命名完成，共处理 {n} 个文件，已移动到保存位置', 'zh-TW': '重新命名完成，共處理 {n} 個檔案，已移動到儲存位置', en: 'Rename complete: {n} files processed and moved to the save location' },
+  'rename.allSuccess': { 'zh-CN': '重命名完成，共复制 {n} 个文件到保存位置，原文件保留', 'zh-TW': '重新命名完成，共複製 {n} 個檔案到儲存位置，原檔案保留', en: 'Rename complete: {n} copies saved to the save location, originals kept' },
   'rename.partialSuccess': { 'zh-CN': '重命名完成，成功 {success} 个，失败 {fail} 个', 'zh-TW': '重新命名完成，成功 {success} 個，失敗 {fail} 個', en: 'Rename complete: {success} succeeded, {fail} failed' },
   'rename.noFiles': { 'zh-CN': '没有找到需要重命名的文件', 'zh-TW': '沒有找到需要重新命名的檔案', en: 'No files found to rename' },
   'rename.cancelled': { 'zh-CN': '重命名操作已取消', 'zh-TW': '重新命名操作已取消', en: 'Rename operation cancelled' },
@@ -73,7 +73,7 @@ const dict: Dict = {
   'rename.customTitle': { 'zh-CN': '自定义文本', 'zh-TW': '自訂文字', en: 'Custom text' },
   'rename.customPlaceholder': { 'zh-CN': '输入固定文本，如项目名、活动名', 'zh-TW': '輸入固定文字，如專案名、活動名', en: 'Enter fixed text, e.g. project or event name' },
   'rename.confirm.title': { 'zh-CN': '确认执行', 'zh-TW': '確認執行', en: 'Confirm' },
-  'rename.confirm.message': { 'zh-CN': '重命名可能覆盖同名文件且不可自动撤销，确定继续吗？', 'zh-TW': '重新命名可能覆蓋同名檔案且不可自動復原，確定繼續嗎？', en: 'Renaming may overwrite files with the same name and cannot be undone automatically. Continue?' },
+  'rename.confirm.message': { 'zh-CN': '此操作会把重命名后的副本保存到目标目录，原文件保留。同名文件会自动加序号，确定继续吗？', 'zh-TW': '此操作會把重新命名後的副本儲存到目標目錄，原檔案保留。同名檔案會自動加序號，確定繼續嗎？', en: 'Renamed copies will be saved to the target folder and the originals kept. Name conflicts get a numeric suffix. Continue?' },
 }
 
 export default dict

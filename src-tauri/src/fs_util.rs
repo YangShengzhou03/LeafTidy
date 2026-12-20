@@ -206,71 +206,35 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> Result<(), String> {
     })
 }
 
-/// 真正的移动：同盘直接 rename，仅跨盘时退化为复制后删除源文件。
-/// 目标已存在时报错，绝不静默覆盖已有文件。
-pub fn move_file(source: &Path, target: &Path) -> std::io::Result<()> {
-    if target.exists() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::AlreadyExists,
-            format!("目标文件已存在: {}", target.display()),
-        ));
+/// 复制文件并回填时间戳（访问/修改/创建时间）。
+///
+/// `fs::copy` 只保证内容与权限：Windows 上保留修改时间但创建时间会变成复制时刻，
+/// Unix 上时间戳全部丢失。按修改时间/创建时间整理时二次整理会归错目录，因此显式回填。
+pub fn copy_file(source: &Path, target: &Path) -> std::io::Result<()> {
+    fs::copy(source, target)?;
+    let meta = fs::metadata(source)?;
+    let mut times = fs::FileTimes::new();
+    if let Ok(t) = meta.accessed() {
+        times = times.set_accessed(t);
     }
-    rename_no_replace(source, target).or_else(|e| {
-        // 只对跨盘错误回退；其他错误（权限/占用/目标已存在）原样返回
-        #[cfg(windows)]
-        let cross_device = e.raw_os_error() == Some(17); // ERROR_NOT_SAME_DEVICE
-        #[cfg(not(target_os = "windows"))]
-        let cross_device = e.raw_os_error() == Some(18); // EXDEV
-        if !cross_device {
-            return Err(e);
-        }
-        // 跨盘复制：失败时清掉半截目标；删源失败时连同已复制的目标一起清掉，
-        // 避免留下源/目标并存的重复副本。
-        if let Err(e) = std::fs::copy(source, target) {
-            let _ = std::fs::remove_file(target);
-            return Err(e);
-        }
-        if let Err(e) = std::fs::remove_file(source) {
-            let _ = std::fs::remove_file(target);
-            return Err(e);
-        }
-        Ok(())
-    })
-}
-
-/// 重命名且不允许覆盖已存在目标。
-/// `std::fs::rename` 在 Windows 上对应 `MoveFileExW` 且默认带 `MOVEFILE_REPLACE_EXISTING`，
-/// 会静默覆盖目标；这里显式声明系统 API 并去掉该 flag，消除 check-then-rename 的 TOCTOU 窗口。
-#[cfg(target_os = "windows")]
-fn rename_no_replace(source: &Path, target: &Path) -> std::io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
-
-    let from: Vec<u16> = source.as_os_str().encode_wide().chain(Some(0)).collect();
-    let to: Vec<u16> = target.as_os_str().encode_wide().chain(Some(0)).collect();
-    // flags = 0：不带 MOVEFILE_REPLACE_EXISTING，目标存在时返回 ERROR_ALREADY_EXISTS
-    let ok = unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), 0) };
-    if ok != 0 {
-        Ok(())
-    } else {
-        Err(std::io::Error::last_os_error())
+    if let Ok(t) = meta.modified() {
+        times = times.set_modified(t);
     }
-}
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::fs::FileTimesExt;
 
-#[cfg(target_os = "windows")]
-extern "system" {
-    fn MoveFileExW(from: *const u16, to: *const u16, flags: u32) -> i32;
-}
-
-#[cfg(not(target_os = "windows"))]
-fn rename_no_replace(source: &Path, target: &Path) -> std::io::Result<()> {
-    // hard_link 在目标已存在时返回 EEXIST，天然不覆盖；再删源完成移动。
-    // 跨文件系统时 hard_link 返回 EXDEV，交由上层退化为复制。
-    std::fs::hard_link(source, target)?;
-    if let Err(e) = std::fs::remove_file(source) {
-        let _ = std::fs::remove_file(target);
-        return Err(e);
+        if let Ok(t) = meta.created() {
+            times = times.set_created(t);
+        }
     }
-    Ok(())
+    // 只读文件需先解除只读，否则无法写入时间戳
+    let mut perms = fs::metadata(target)?.permissions();
+    if perms.readonly() {
+        perms.set_readonly(false);
+        fs::set_permissions(target, perms)?;
+    }
+    fs::File::options().write(true).open(target)?.set_times(times)
 }
 
 /// 处理目标目录文件名冲突（`file.jpg` -> `file_1.jpg`），供各业务模块共用；返回 (最终文件名, 完整路径)
@@ -326,6 +290,38 @@ mod tests {
         assert_eq!(sanitize_filename("myfile.txt"), "myfile.txt");
         assert_eq!(sanitize_filename("CONTACT.jpg"), "CONTACT.jpg");
         assert_eq!(sanitize_filename("NULLER"), "NULLER");
+    }
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn test_copy_file_preserves_timestamps() {
+        use std::os::windows::fs::FileTimesExt;
+
+        let dir = std::env::temp_dir().join(format!("leaf-tidy-copy-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("src.txt");
+        let dst = dir.join("dst.txt");
+        fs::write(&src, b"hello").unwrap();
+        let created = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000);
+        let modified = std::time::UNIX_EPOCH + std::time::Duration::from_secs(2_000_000);
+        fs::File::options()
+            .write(true)
+            .open(&src)
+            .unwrap()
+            .set_times(fs::FileTimes::new().set_created(created).set_modified(modified))
+            .unwrap();
+
+        copy_file(&src, &dst).unwrap();
+
+        let meta = fs::metadata(&dst).unwrap();
+        assert_eq!(fs::read(&dst).unwrap(), b"hello");
+        let close = |a: std::time::SystemTime, b: std::time::SystemTime| match a.duration_since(b) {
+            Ok(d) => d <= std::time::Duration::from_secs(2),
+            Err(e) => e.duration() <= std::time::Duration::from_secs(2),
+        };
+        assert!(close(meta.modified().unwrap(), modified));
+        assert!(close(meta.created().unwrap(), created));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

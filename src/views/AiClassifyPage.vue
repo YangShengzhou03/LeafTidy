@@ -73,7 +73,7 @@
         <div v-for="group in personGroups" :key="group.id" class="person-group">
           <div class="person-header">
             <span class="person-name" :title="group.name">{{ group.name }}</span>
-            <span class="person-count">{{ t('ai.face.photoCount', { n: group.photos.length }) }}</span>
+            <span class="person-count">{{ t('ai.face.photoCount', { n: groupPhotoCount(group) }) }}</span>
             <div class="person-actions">
               <el-button link type="primary" @click="renamePerson(group)">{{ t('ai.face.rename') }}</el-button>
               <el-button link type="primary" @click="openMergeDialog(group)">{{ t('ai.face.merge') }}</el-button>
@@ -102,6 +102,11 @@
           <el-button type="primary" @click="confirmMerge" :disabled="!mergeTargetId">{{ t('common.confirm') }}</el-button>
         </template>
       </el-dialog>
+
+      <!-- 混合模式汇总：以实际处理的照片数为唯一口径 -->
+      <div class="result-summary" v-if="mode === 'hybrid' && resultTotal > 0">
+        {{ t('ai.result.processedTotal', { n: resultTotal }) }}
+      </div>
 
       <!-- 分类结果（内容模式 / 混合模式） -->
       <div class="result-panel" v-if="(mode === 'content' || mode === 'hybrid') && results.length > 0">
@@ -233,6 +238,16 @@ const mode = ref<'content' | 'face' | 'hybrid'>('hybrid')
 const personGroups = ref<PersonGroup[]>([])
 const faceAnalyzed = ref<boolean>(false)
 const archiving = ref<boolean>(false)
+/** 混合模式中命中人脸的去重照片数，用于结果面板的总张数统计 */
+const facePhotoCount = ref<number>(0)
+
+/** 人脸分组按去重后的照片路径计数，避免多人合照被重复统计 */
+function groupPhotoCount(group: PersonGroup): number {
+  return new Set(group.photos.map(p => p.path)).size
+}
+
+/** 混合模式总张数 = 人脸照片数 + 分类照片数（两者已按路径去重分流） */
+const resultTotal = computed(() => mode.value === 'hybrid' ? facePhotoCount.value + results.value.length : results.value.length)
 
 // 内置模型 ID 集合 & 显示名称（computed 以响应语言切换）
 const BUILTIN_MODEL_IDS = new Set(['yolov8n-cls', 'yolov8s-cls'])
@@ -436,6 +451,7 @@ async function startClassify() {
   }
 
   results.value = []
+  facePhotoCount.value = 0
   progress.value = emptyProgress()
 
   await run(async () => {
@@ -497,6 +513,7 @@ async function startFaceCluster() {
 
   personGroups.value = []
   results.value = []
+  facePhotoCount.value = 0
   faceAnalyzed.value = false
   progress.value = emptyProgress()
 
@@ -538,6 +555,7 @@ async function startHybrid() {
 
   personGroups.value = []
   results.value = []
+  facePhotoCount.value = 0
   faceAnalyzed.value = false
   progress.value = emptyProgress()
 
@@ -563,6 +581,7 @@ async function startHybrid() {
     for (const g of faceRes) {
       for (const p of g.photos) facePaths.add(p.path)
     }
+    facePhotoCount.value = facePaths.size
 
     // 第二步：对无人脸图片做内容分类
     const nonFaceImages = imageFiles.filter(p => !facePaths.has(p))
@@ -664,10 +683,31 @@ async function archiveByPerson() {
     ElNotification({ type: 'warning', title: t('photos.common.warning'), message: t('ai.face.archiveNeedOutDir') })
     return
   }
-  const groups = personGroups.value.map(g => ({ name: g.name, paths: g.photos.map(p => p.path) }))
+  const groups = personGroups.value.map(g => ({
+    name: g.name,
+    paths: [...new Set(g.photos.map(p => p.path))],
+  }))
   if (groups.length === 0) return
   // 归档也是批量任务，复用全局互斥，避免与分类/重命名等同时操作文件
   if (isProcessing.value) return
+
+  // 同一张照片命中多个人脸时会落入多个分组，归档将复制多份，先提示用户
+  const seen = new Set<string>()
+  let hasSharedPhoto = false
+  for (const g of groups) {
+    for (const p of g.paths) {
+      if (seen.has(p)) { hasSharedPhoto = true; break }
+      seen.add(p)
+    }
+    if (hasSharedPhoto) break
+  }
+  if (hasSharedPhoto) {
+    try {
+      await ElMessageBox.confirm(t('ai.face.archiveDuplicateConfirm'), t('photos.common.tip'), { type: 'warning' })
+    } catch {
+      return
+    }
+  }
 
   archiving.value = true
   isProcessing.value = true
@@ -784,6 +824,12 @@ async function archiveByPerson() {
 .result-confidence {
   font-size: 11px;
   color: var(--text-muted);
+}
+
+.result-summary {
+  font-size: 13px;
+  color: var(--text-secondary);
+  padding: 10px 0 2px;
 }
 
 /* ===== 人物分组 ===== */

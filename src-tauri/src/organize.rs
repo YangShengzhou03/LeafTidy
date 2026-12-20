@@ -13,7 +13,7 @@ use crate::models::{ExifInfo, GpsLocation, OrganizeMetadata, OrganizeProgress, O
 use rayon::prelude::*;
 
 /// 元数据预取的分块大小：每块并行计算 `read_exif` + 反地理编码，
-/// 与主线程的移动串行 IO 重叠，同时限制内存占用。
+/// 与主线程的复制串行 IO 重叠，同时限制内存占用。
 const METADATA_CHUNK_SIZE: usize = 64;
 
 /// `collect_file_metadata` 返回值，包含解析好的元数据和原始 EXIF/GPS，
@@ -89,8 +89,8 @@ where
     let mut success_count = 0u64;
     let mut fail_count = 0u64;
 
-    // 元数据（read_exif + 反地理编码）由预取线程并行计算，与主线程的移动重叠；
-    // 移动保持串行，避免同名冲突与顺序语义被并发打乱。
+    // 元数据（read_exif + 反地理编码）由预取线程并行计算，与主线程的复制重叠；
+    // 复制保持串行，避免同名冲突与顺序语义被并发打乱。
     let entries = std::sync::Arc::new(file_entries);
     let (tx, rx) = std::sync::mpsc::channel::<Vec<Result<FileMetadata, String>>>();
     {
@@ -197,14 +197,14 @@ where
         }
 
         let target_path_str = target_subpath.to_string_lossy().to_string();
-        let op_result = crate::fs_util::move_file(file_path, &target_subpath)
-            .map_err(|e| format!("移动文件失败: {e}"));
+        let op_result = crate::fs_util::copy_file(file_path, &target_subpath)
+            .map_err(|e| format!("复制文件失败: {e}"));
 
         let elapsed_ms = elapsed_millis(start_time);
 
         match op_result {
             Ok(()) => {
-                log::debug!("移动: {file_path_str} -> {target_path_str}");
+                log::debug!("复制: {file_path_str} -> {target_path_str}");
                 results.push(OrganizeResult {
                     source_path: file_path_str,
                     target_path: target_path_str,
@@ -216,7 +216,7 @@ where
                 success_count += 1;
             }
             Err(e) => {
-                log::error!("移动失败 {file_path_str} -> {target_path_str}: {e}");
+                log::error!("复制失败 {file_path_str} -> {target_path_str}: {e}");
                 results.push(OrganizeResult {
                     source_path: file_path_str,
                     target_path: target_path_str,

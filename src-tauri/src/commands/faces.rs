@@ -198,8 +198,9 @@ fn archive_by_person_sync(
                 .map_or_else(|| "unknown".to_string(), |n| n.to_string_lossy().to_string());
             let dest = crate::fs_util::resolve_duplicate_filename(&dir, &file_name).1;
 
-            match std::fs::copy(source, &dest) {
-                Ok(size) => {
+            let size = std::fs::metadata(source).map_or(0, |m| m.len());
+            match crate::fs_util::copy_file(source, &dest) {
+                Ok(()) => {
                     success_count += 1;
                     total_size += size;
                     results.push(OperationResult { success: true, message: None, error: None, source_path: Some(path_str.clone()) });
