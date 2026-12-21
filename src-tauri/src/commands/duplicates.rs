@@ -18,6 +18,10 @@ pub async fn find_duplicates_async(
     use tauri::Emitter;
 
     log::info!("查找重复文件: {} 个目录, 模式: {detect_mode}", paths.len());
+    // 未知模式会静默落到 MD5 分支，扫描结果与用户选择不符，必须在入口拒绝
+    if !matches!(detect_mode.as_str(), "md5" | "size" | "both" | "similar") {
+        return Err(format!("未知的重复检测模式: {detect_mode}"));
+    }
     let start = std::time::Instant::now();
 
     let task_app = app.clone();

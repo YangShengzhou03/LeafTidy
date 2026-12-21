@@ -212,6 +212,11 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> Result<(), String> {
 /// Unix 上时间戳全部丢失。按修改时间/创建时间整理时二次整理会归错目录，因此显式回填。
 pub fn copy_file(source: &Path, target: &Path) -> std::io::Result<()> {
     fs::copy(source, target)?;
+    preserve_timestamps(source, target)
+}
+
+/// 把源文件的时间戳回填到目标文件，供复制/重写后的产物保持与源文件一致。
+pub fn preserve_timestamps(source: &Path, target: &Path) -> std::io::Result<()> {
     let meta = fs::metadata(source)?;
     let mut times = fs::FileTimes::new();
     if let Ok(t) = meta.accessed() {

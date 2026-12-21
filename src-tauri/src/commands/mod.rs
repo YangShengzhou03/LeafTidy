@@ -53,6 +53,7 @@ where
     }
     // 任务执行结果（Ok/Err）优先于取消状态返回。
     // 用户在任务快结束时点取消，已完成的工作不应被丢弃。
+    // 外层是 spawn_blocking 的 JoinError，内层才是任务自身的 Result。
     match result {
         Ok(value) => value,
         Err(e) => Err(e),

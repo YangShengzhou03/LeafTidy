@@ -95,6 +95,14 @@ pub async fn write_gps_async(
     longitude: f64,
 ) -> Result<Vec<ImageProcessResult>, String> {
     log::info!("写入 GPS: {} 张图片 -> {target_dir}, 坐标: ({latitude}, {longitude})", paths.len());
+    // 信任边界校验：坐标必须是有限值且落在经纬度范围内，避免 NaN/越界值被写进 EXIF
+    if !latitude.is_finite()
+        || !(-90.0..=90.0).contains(&latitude)
+        || !longitude.is_finite()
+        || !(-180.0..=180.0).contains(&longitude)
+    {
+        return Err("GPS 坐标超出有效范围（纬度 -90~90，经度 -180~180）".to_string());
+    }
     // 信任边界校验：目标目录必须绝对，源文件必须为绝对路径文件
     crate::fs_util::ensure_absolute_dir(&target_dir)?;
     crate::fs_util::ensure_absolute_non_dirs(&paths)?;

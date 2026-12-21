@@ -9,7 +9,7 @@ use crate::fs_util::{
     system_time_to_string,
 };
 use crate::metadata;
-use crate::models::{ExifInfo, GpsLocation, OrganizeMetadata, OrganizeProgress, OrganizeResult, OrganizeRule};
+use crate::models::{ExifInfo, GpsLocation, OrganizeMetadata, OrganizeProgress, OrganizeResult, OrganizeRule, TemplatePart};
 use rayon::prelude::*;
 
 /// 元数据预取的分块大小：每块并行计算 `read_exif` + 反地理编码，
@@ -92,6 +92,9 @@ where
     // 元数据（read_exif + 反地理编码）由预取线程并行计算，与主线程的复制重叠；
     // 复制保持串行，避免同名冲突与顺序语义被并发打乱。
     let entries = std::sync::Arc::new(file_entries);
+    let need_gps = rule_needs_gps(rule);
+    // GPS 坐标来自 EXIF，需要地名标签时必须先把 EXIF 读出来
+    let need_exif = rule_needs_exif(rule) || need_gps;
     let (tx, rx) = std::sync::mpsc::channel::<Vec<Result<FileMetadata, String>>>();
     {
         let entries = std::sync::Arc::clone(&entries);
@@ -99,7 +102,7 @@ where
             for chunk in entries.chunks(METADATA_CHUNK_SIZE) {
                 let metas: Vec<Result<FileMetadata, String>> = chunk
                     .par_iter()
-                    .map(|p| collect_file_metadata(p))
+                    .map(|p| collect_file_metadata(p, need_exif, need_gps))
                     .collect();
                 if tx.send(metas).is_err() {
                     break;
@@ -254,7 +257,32 @@ fn elapsed_millis(start: std::time::Instant) -> u64 {
     start.elapsed().as_millis() as u64
 }
 
-fn collect_file_metadata(file_path: &Path) -> Result<FileMetadata, String> {
+fn is_time_part(part: &TemplatePart) -> bool {
+    part.part_type != "literal" && matches!(part.value.as_str(), "year" | "month" | "day" | "date")
+}
+
+/// 只有规则真的需要拍摄时间/相机信息时才读 EXIF。
+fn rule_needs_exif(rule: &OrganizeRule) -> bool {
+    (rule.time_source == "taken" && rule.parts.iter().any(is_time_part))
+        || rule
+            .parts
+            .iter()
+            .any(|p| p.part_type != "literal" && matches!(p.value.as_str(), "make" | "model"))
+}
+
+/// 只有规则包含地理标签时才解析 GPS。
+fn rule_needs_gps(rule: &OrganizeRule) -> bool {
+    rule.parts.iter().any(|p| {
+        p.part_type != "literal"
+            && matches!(p.value.as_str(), "province" | "city" | "district" | "place")
+    })
+}
+
+fn collect_file_metadata(
+    file_path: &Path,
+    need_exif: bool,
+    need_gps: bool,
+) -> Result<FileMetadata, String> {
     let Ok(metadata) = fs::metadata(file_path) else {
         return Err("获取文件元数据失败".to_string());
     };
@@ -264,7 +292,8 @@ fn collect_file_metadata(file_path: &Path) -> Result<FileMetadata, String> {
     let modified = metadata.modified().ok().map(system_time_to_string);
     let created = metadata.created().ok().map(system_time_to_string);
 
-    let exif_info = if is_media_file {
+    // 读 EXIF 要解析整个文件头，按规则按需读取，避免"按类型整理"也逐张解析
+    let exif_info = if is_media_file && need_exif {
         metadata::read_exif(&path_str).ok()
     } else {
         None
@@ -272,7 +301,7 @@ fn collect_file_metadata(file_path: &Path) -> Result<FileMetadata, String> {
 
     let taken = exif_info.as_ref().and_then(|e| e.date_taken.clone());
 
-    let gps_location = if is_media_file {
+    let gps_location = if is_media_file && need_gps {
         get_gps_location_from_exif(exif_info.as_ref())
     } else {
         None
@@ -325,8 +354,11 @@ fn build_target_path(
     let gps_location = &meta.gps_location;
     let exif_info = &meta.exif_info;
 
-    // 时间字符串只解析一次：拍摄时间优先复用已缓存的 EXIF，避免每个时间标签重复读盘
-    let time_str = if rule.time_source == "taken" {
+    // 时间字符串只解析一次：拍摄时间优先复用已缓存的 EXIF，避免每个时间标签重复读盘。
+    // 规则不含时间标签时不解析，避免"按类型整理"也逐张读盘。
+    let time_str = if !rule.parts.iter().any(is_time_part) {
+        None
+    } else if rule.time_source == "taken" {
         exif_info
             .as_ref()
             .and_then(|exif| exif.date_taken.clone())

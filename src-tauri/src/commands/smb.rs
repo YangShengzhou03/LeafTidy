@@ -1,17 +1,29 @@
 use crate::models::{SMBConnectionResult, SMBShareInfo};
 
-/// 等待子进程完成，超时后返回错误。
+/// 等待子进程完成，超时后杀掉子进程并返回错误。
 fn wait_with_timeout(
     child: std::process::Child,
     timeout: std::time::Duration,
 ) -> std::io::Result<std::process::Output> {
+    let pid = child.id();
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let result = child.wait_with_output();
         let _ = tx.send(result);
     });
-    rx.recv_timeout(timeout)
-        .map_err(|_| std::io::Error::new(std::io::ErrorKind::TimedOut, "net use 执行超时"))?
+    match rx.recv_timeout(timeout) {
+        Ok(result) => result,
+        Err(_) => {
+            // 不杀子进程的话 net use 会一直挂住，等待线程也永远不退出
+            let _ = std::process::Command::new("taskkill")
+                .args(["/F", "/PID", &pid.to_string()])
+                .output();
+            Err(std::io::Error::new(
+                std::io::ErrorKind::TimedOut,
+                "net use 执行超时",
+            ))
+        }
+    }
 }
 
 /// 服务端/共享名会被拼进 UNC 路径并交给 net use，必须在信任边界拒绝路径穿越字符

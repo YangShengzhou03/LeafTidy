@@ -10,7 +10,7 @@ use super::run_batch_task;
 /// # Errors
 ///
 /// - 源目录或目标目录不是绝对路径时返回参数错误
-/// - 移动失败或任务被取消时返回错误
+/// - 复制失败或任务被取消时返回错误
 pub async fn organize_files_async(
     app: tauri::AppHandle,
     source_dirs: Vec<String>,
@@ -18,7 +18,7 @@ pub async fn organize_files_async(
     rule: OrganizeRule,
 ) -> Result<Vec<OrganizeResult>, String> {
     log::info!("开始文件整理: {} 个源目录 -> {target_dir}, 规则: {rule:?}", source_dirs.len());
-    // 信任边界校验：整理会移动源文件，源目录与目标目录都必须是绝对路径
+    // 信任边界校验：整理会把文件复制到目标目录，源目录与目标目录都必须是绝对路径
     crate::fs_util::ensure_absolute_dir(&target_dir)?;
     crate::fs_util::ensure_absolute_dirs(&source_dirs)?;
     let start = std::time::Instant::now();

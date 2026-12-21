@@ -16,13 +16,11 @@ pub fn parse_date_from_filename(name: &str) -> Option<String> {
             return Some(dt);
         }
     }
-    // 分隔日期：2024-01-15 / 2024.1.15
-    for i in 0..chars.len().saturating_sub(9) {
-        if !chars[i..i + 4].iter().all(char::is_ascii_digit) {
-            continue;
-        }
-        let is_sep = |c: char| c == '-' || c == '.' || c == '_';
-        if !is_sep(chars[i + 4]) || !is_sep(chars[i + 7]) {
+    // 分隔日期：2024-01-15 / 2024.1.15（月、日各 1~2 位）
+    // 最短模式为 8 个字符（4 位年 + 2 个分隔符 + 各 1 位月日），起始下标最大为 len - 8
+    let is_sep = |c: char| c == '-' || c == '.' || c == '_';
+    for i in 0..chars.len().saturating_sub(7) {
+        if !chars[i..i + 4].iter().all(char::is_ascii_digit) || !is_sep(chars[i + 4]) {
             continue;
         }
         let (year, rest) = (&chars[i..i + 4], &chars[i + 5..]);
@@ -47,10 +45,9 @@ fn build_datetime(year: &str, month: &str, day: &str, after: &[char]) -> Option<
     if !(year.starts_with("19") || year.starts_with("20")) {
         return None;
     }
-    let (year, month, day): (u32, u32, u32) = (year.parse().ok()?, month.parse().ok()?, day.parse().ok()?);
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
-        return None;
-    }
+    let (year, month, day): (i32, u32, u32) = (year.parse().ok()?, month.parse().ok()?, day.parse().ok()?);
+    // 拒绝 2024-02-31 这类不存在的日期，否则会写入无效 EXIF 时间
+    chrono::NaiveDate::from_ymd_opt(year, month, day)?;
     let (hh, mm, ss) = parse_time_after(after).unwrap_or((0, 0, 0));
     Some(format!("{year:04}:{month:02}:{day:02} {hh:02}:{mm:02}:{ss:02}"))
 }
@@ -75,4 +72,36 @@ fn parse_time_after(chars: &[char]) -> Option<(u32, u32, u32)> {
         j += 1;
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_trailing_single_digit_month_day() {
+        // 单数月/日紧贴文件名末尾时也要能解析（曾漏掉起始下标 len-9）
+        assert_eq!(
+            parse_date_from_filename("照片2024.1.5").as_deref(),
+            Some("2024:01:05 00:00:00")
+        );
+        assert_eq!(
+            parse_date_from_filename("2024-01-15").as_deref(),
+            Some("2024:01:15 00:00:00")
+        );
+        assert_eq!(
+            parse_date_from_filename("IMG_20240115_143022").as_deref(),
+            Some("2024:01:15 14:30:22")
+        );
+    }
+
+    #[test]
+    fn rejects_impossible_calendar_dates() {
+        assert_eq!(parse_date_from_filename("IMG_20240231"), None);
+        assert_eq!(parse_date_from_filename("2024-02-31"), None);
+        assert_eq!(
+            parse_date_from_filename("IMG_20240229").as_deref(),
+            Some("2024:02:29 00:00:00")
+        );
+    }
 }

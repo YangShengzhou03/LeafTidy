@@ -74,14 +74,17 @@ pub fn get_app_settings(state: State<'_, AppState>) -> AppSettings {
 }
 
 #[allow(clippy::needless_pass_by_value)]
-#[allow(clippy::unnecessary_wraps)]
 #[tauri::command]
-/// 设置日志保留天数（1/7/14/30），并删除超期日志。
+/// 设置日志保留天数（7/14/30），并删除超期日志。
 ///
 /// # Errors
 ///
 /// - 天数不在允许范围内或清理失败时返回错误
 pub fn set_log_retention(state: State<'_, AppState>, days: u32) -> Result<(), String> {
+    // 0 会立刻清掉全部日志，非法值也会被写进设置文件，必须在入口拒绝
+    if !matches!(days, 7 | 14 | 30) {
+        return Err(format!("日志保留天数仅支持 7/14/30，收到 {days}"));
+    }
     log::info!("设置日志保留天数: {days}");
     state.log_manager.set_retention_days(days);
     // 立即按新保留期清理，而不是等下次启动

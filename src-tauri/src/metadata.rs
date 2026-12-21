@@ -8,7 +8,7 @@ use rayon::prelude::*;
 
 use crate::cancel;
 use crate::date_parse::parse_date_from_filename;
-use crate::fs_util::atomic_write;
+use crate::fs_util::{atomic_write, preserve_timestamps};
 use crate::models::{ExifInfo, ImageProcessResult, TaskProgress};
 
 pub fn read_exif(path: &str) -> Result<ExifInfo, String> {
@@ -232,6 +232,11 @@ where
                     let target_path_str = out.to_string_lossy().to_string();
                     let outcome = process(Path::new(path_str), &out);
                     if outcome.is_ok() {
+                        // 产物是重写出来的新文件，时间戳会变成处理时刻；回填源时间，
+                        // 否则之后按修改时间整理会把产物归到错误目录
+                        if let Err(err) = preserve_timestamps(Path::new(path_str), &out) {
+                            log::warn!("回填时间戳失败 {path_str}: {err}");
+                        }
                         log::debug!("处理成功: {path_str} -> {target_path_str}");
                     } else if let Err(err) = &outcome {
                         log::error!("处理失败 {path_str}: {err}");

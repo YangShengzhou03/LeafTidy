@@ -281,6 +281,14 @@ where
 
     log::info!("删除低质图片完成: 成功 {success_count}, 失败 {fail_count}");
 
+    // 循环内最后一次进度是 (n-1)/n，补一次 100% 让前端进度条走完
+    progress_callback(&TaskProgress {
+        total,
+        processed: total,
+        current_item: None,
+        percentage: 100.0,
+    });
+
     Ok(BatchOperationResult {
         total: results.len(),
         success_count: success_count as usize,

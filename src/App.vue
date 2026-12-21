@@ -122,7 +122,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, provide, computed, onMounted, onUnmounted, watch, defineAsyncComponent } from 'vue'
+import { ref, provide, computed, onMounted, onUnmounted, watch, defineAsyncComponent, type Component } from 'vue'
 import { Close, Minus, ArrowLeft, ArrowRight, SuccessFilled, CircleCloseFilled } from '@element-plus/icons-vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { invoke } from '@tauri-apps/api/core'
@@ -184,7 +184,7 @@ const { logEvent } = useLog()
 const canGoBack = computed(() => historyIndex.value > 0)
 const canGoForward = computed(() => historyIndex.value < historyStack.value.length - 1)
 
-const pageMap: Record<FunctionPanel, any> = {
+const pageMap: Record<FunctionPanel, Component> = {
   'home': HomePage,
   'file-organize': FileOrganizePage,
   'batch-rename': BatchRenamePage,
