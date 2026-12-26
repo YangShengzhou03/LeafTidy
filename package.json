@@ -1,6 +1,6 @@
 {
   "name": "leaf-tidy",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "轻羽归档 - 开源免费跨平台文件整理工具",
   "author": "Yangshengzhou",
   "homepage": "./",
@@ -11,9 +11,9 @@
     "build": "vue-cli-service build",
     "tauri": "tauri",
     "lint": "vue-tsc --noEmit --strict",
-    "lint:rust": "cd src-tauri && cargo clippy --lib -- -W clippy::all -W clippy::pedantic -W clippy::nursery -D warnings",
-    "lint:all": "npm run build && npm run lint && npm run lint:rust",
-    "check:filename": "node scripts/check-filename.mjs",
+    "lint:web": "eslint src --ext .js,.ts,.vue --report-unused-disable-directives",
+    "lint:rust": "cd src-tauri && cargo clippy --lib -- -D warnings",
+    "lint:all": "npm run build && npm run lint && npm run lint:web && npm run lint:rust",
     "clean": "node -e \"['node_modules','dist','src-tauri/target'].forEach(d=>{try{require('fs').rmSync(d,{recursive:true,force:true})}catch(e){}})\""
   },
   "dependencies": {

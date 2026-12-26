@@ -1,7 +1,7 @@
 <template>
   <div class="image-grid">
     <div
-      v-for="item in items"
+      v-for="item in visibleItems"
       :key="item.path"
       class="image-card"
       :class="{ selected: isSelected(item.path) }"
@@ -22,7 +22,9 @@
         </div>
       </div>
       <div class="image-info">
-        <span class="image-name clickable" :title="item.path" @click.stop="emit('open', item.path)">
+        <span class="image-name clickable" role="button" tabindex="0" :title="item.path"
+          @click.stop="emit('open', item.path)" @keydown.enter.stop.prevent="emit('open', item.path)"
+          @keydown.space.stop.prevent="emit('open', item.path)">
           {{ item.name }}
         </span>
         <span class="image-variance" v-if="item.variance != null && item.variance > 0">
@@ -31,6 +33,7 @@
         <span class="image-reason">{{ item.reason ? `[${item.reason}]` : '' }}</span>
       </div>
     </div>
+    <div v-if="hasMore" ref="sentinelRef" class="grid-sentinel"></div>
   </div>
 </template>
 
@@ -40,6 +43,7 @@
 import { computed } from 'vue'
 import { SuccessFilled } from '@element-plus/icons-vue'
 import LazyThumb from '@/components/LazyThumb.vue'
+import { useProgressiveList } from '@/composables/useProgressiveList'
 import { t } from '@/i18n'
 
 const props = defineProps<{
@@ -54,6 +58,9 @@ const emit = defineEmits<{
 
 // 选中集合的 O(1) 视图，避免大网格下 includes 判断退化为 O(n·m)
 const selectedSet = computed(() => new Set(props.modelValue))
+
+// 大网格按需挂载，滚动到底部自动追加
+const { visible: visibleItems, hasMore, sentinelRef } = useProgressiveList(computed(() => props.items))
 
 function isSelected(path: string) {
   return selectedSet.value.has(path)
@@ -175,5 +182,16 @@ function toggle(path: string) {
 .image-reason {
   font-size: 11px;
   color: var(--primary);
+}
+
+.image-card:focus-visible,
+.image-name:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.grid-sentinel {
+  grid-column: 1 / -1;
+  height: 1px;
 }
 </style>

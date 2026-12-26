@@ -22,6 +22,7 @@ pub async fn fix_date_taken_async(
     // 信任边界校验：目标目录必须绝对，源文件必须为绝对路径文件
     crate::fs_util::ensure_absolute_dir(&target_dir)?;
     crate::fs_util::ensure_absolute_non_dirs(&paths)?;
+    crate::fs_util::ensure_output_not_source_dir(&paths, &target_dir)?;
     let start = std::time::Instant::now();
 
     let total = paths.len();
@@ -60,6 +61,7 @@ pub async fn strip_exif_async(
         paths.len(), options.exif, options.gps, options.camera, options.xmp, options.photoshop);
     crate::fs_util::ensure_absolute_dir(&target_dir)?;
     crate::fs_util::ensure_absolute_non_dirs(&paths)?;
+    crate::fs_util::ensure_output_not_source_dir(&paths, &target_dir)?;
     let start = std::time::Instant::now();
 
     let total = paths.len();
@@ -106,6 +108,7 @@ pub async fn write_gps_async(
     // 信任边界校验：目标目录必须绝对，源文件必须为绝对路径文件
     crate::fs_util::ensure_absolute_dir(&target_dir)?;
     crate::fs_util::ensure_absolute_non_dirs(&paths)?;
+    crate::fs_util::ensure_output_not_source_dir(&paths, &target_dir)?;
     let start = std::time::Instant::now();
 
     let total = paths.len();

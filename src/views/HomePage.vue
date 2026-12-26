@@ -1,69 +1,67 @@
 <template>
   <div class="home-page">
-    <div class="home-content">
-      <div class="directory-section">
-        <div class="section-header">
-          <span class="section-title">{{ t('home.workDirs.title') }}</span>
-          <div class="header-actions">
-            <el-button @click="openSmbDialog">
-              {{ t('home.smb.connectBtn') }}
-            </el-button>
-            <el-button type="primary" @click="selectWorkDirs">{{ t('home.add') }}</el-button>
-          </div>
-        </div>
-        <div class="directory-list">
-          <div v-for="dir in workDirs" :key="dir.path" class="directory-item">
-            <el-icon>
-              <FolderOpened />
-            </el-icon>
-            <span class="dir-name">{{ dir.name }}</span>
-            <span class="dir-path">{{ dir.path }}</span>
-            <el-button text class="remove-btn" :title="t('home.removeItem')" :aria-label="t('home.removeItem')"
-              @click="removeWorkDir(dir.path)">
-              <el-icon>
-                <Close />
-              </el-icon>
-            </el-button>
-          </div>
-          <div v-if="!workDirs.length" class="empty-area" role="button" tabindex="0"
-            :title="t('home.workDirs.empty')" @click="selectWorkDirs"
-            @keydown.enter.prevent="selectWorkDirs" @keydown.space.prevent="selectWorkDirs">
-            <el-icon>
-              <Plus />
-            </el-icon>
-            <span>{{ t('home.workDirs.empty') }}</span>
-          </div>
+    <div class="directory-section">
+      <div class="section-header">
+        <span class="section-title">{{ t('home.workDirs.title') }}</span>
+        <div class="header-actions">
+          <el-button @click="openSmbDialog">
+            {{ t('home.smb.connectBtn') }}
+          </el-button>
+          <el-button type="primary" @click="selectWorkDirs">{{ t('home.add') }}</el-button>
         </div>
       </div>
+      <div v-if="workDirs.length" class="directory-list">
+        <div v-for="dir in workDirs" :key="dir.path" class="directory-item">
+          <el-icon>
+            <FolderOpened />
+          </el-icon>
+          <span class="dir-name">{{ dir.name }}</span>
+          <span class="dir-path">{{ dir.path }}</span>
+          <el-button text class="remove-btn" :title="t('home.removeItem')" :aria-label="t('home.removeItem')"
+            @click="removeWorkDir(dir.path)">
+            <el-icon>
+              <Close />
+            </el-icon>
+          </el-button>
+        </div>
+      </div>
+      <div v-else class="empty-area" role="button" tabindex="0"
+        :title="t('home.workDirs.empty')" @click="selectWorkDirs"
+        @keydown.enter.prevent="selectWorkDirs" @keydown.space.prevent="selectWorkDirs">
+        <el-icon>
+          <Plus />
+        </el-icon>
+        <span>{{ t('home.workDirs.empty') }}</span>
+      </div>
+    </div>
 
-      <div class="directory-section">
-        <div class="section-header">
-          <span class="section-title">{{ t('home.outputDir.title') }}</span>
-          <el-button type="primary" @click="selectOutputDir">{{ t('home.add') }}</el-button>
-        </div>
-        <div class="directory-list">
-          <div v-if="outputDir" class="directory-item">
+    <div class="directory-section">
+      <div class="section-header">
+        <span class="section-title">{{ t('home.outputDir.title') }}</span>
+        <el-button type="primary" @click="selectOutputDir">{{ t('home.add') }}</el-button>
+      </div>
+      <div v-if="outputDir" class="directory-list">
+        <div class="directory-item">
+          <el-icon>
+            <FolderOpened />
+          </el-icon>
+          <span class="dir-name">{{ outputDirName }}</span>
+          <span class="dir-path">{{ outputDir }}</span>
+          <el-button text class="remove-btn" :title="t('home.removeItem')" :aria-label="t('home.removeItem')"
+            @click="clearOutputDir">
             <el-icon>
-              <FolderOpened />
+              <Close />
             </el-icon>
-            <span class="dir-name">{{ outputDirName }}</span>
-            <span class="dir-path">{{ outputDir }}</span>
-            <el-button text class="remove-btn" :title="t('home.removeItem')" :aria-label="t('home.removeItem')"
-              @click="clearOutputDir">
-              <el-icon>
-                <Close />
-              </el-icon>
-            </el-button>
-          </div>
-          <div v-else class="empty-area" role="button" tabindex="0"
-            :title="t('home.outputDir.empty')" @click="selectOutputDir"
-            @keydown.enter.prevent="selectOutputDir" @keydown.space.prevent="selectOutputDir">
-            <el-icon>
-              <Plus />
-            </el-icon>
-            <span>{{ t('home.outputDir.empty') }}</span>
-          </div>
+          </el-button>
         </div>
+      </div>
+      <div v-else class="empty-area" role="button" tabindex="0"
+        :title="t('home.outputDir.empty')" @click="selectOutputDir"
+        @keydown.enter.prevent="selectOutputDir" @keydown.space.prevent="selectOutputDir">
+        <el-icon>
+          <Plus />
+        </el-icon>
+        <span>{{ t('home.outputDir.empty') }}</span>
       </div>
     </div>
 
@@ -377,7 +375,6 @@ onUnmounted(() => updateStats.cancel())
 }
 
 .empty-area {
-  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;

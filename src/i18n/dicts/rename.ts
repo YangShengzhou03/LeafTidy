@@ -3,7 +3,7 @@ import type { Dict } from '../types'
 const dict: Dict = {
   // 页面
   'rename.title': { 'zh-CN': '批量重命名', 'zh-TW': '批次重新命名', en: 'Batch Rename' },
-  'rename.desc': { 'zh-CN': '用灵活模板批量修改文件名，让文件命名更规范', 'zh-TW': '用靈活模板批次修改檔案名，讓檔案命名更規範', en: 'Batch-edit file names with flexible templates for consistent naming' },
+  'rename.desc': { 'zh-CN': '用灵活模板批量修改文件名，结果输出到保存位置，原文件保持不变', 'zh-TW': '用靈活模板批次修改檔案名，結果輸出到儲存位置，原檔案保持不變', en: 'Batch-rename with flexible templates. Results go to the save location; originals stay untouched' },
   'rename.timeSourceLabel': { 'zh-CN': '时间来源', 'zh-TW': '時間來源', en: 'Time source' },
   'rename.timeSourcePlaceholder': { 'zh-CN': '选择时间来源', 'zh-TW': '選擇時間來源', en: 'Select a time source' },
   'rename.timeSourceModified': { 'zh-CN': '修改时间', 'zh-TW': '修改時間', en: 'Modified time' },

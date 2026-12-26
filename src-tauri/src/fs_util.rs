@@ -126,6 +126,16 @@ pub fn ensure_absolute_dirs(paths: &[String]) -> Result<(), String> {
     paths.iter().try_for_each(|p| ensure_absolute_dir(p))
 }
 
+/// 元数据类操作把结果写入输出目录；若输出目录正好是源文件目录，所有文件都会被跳过。
+/// 在任务开始前直接拒绝，避免用户只看到整批“已跳过”却不知原因。
+pub fn ensure_output_not_source_dir(paths: &[String], target_dir: &str) -> Result<(), String> {
+    let target = Path::new(target_dir);
+    if !paths.is_empty() && paths.iter().all(|p| Path::new(p).parent() == Some(target)) {
+        return Err("保存位置不能与源文件所在目录相同，请另选输出目录（原文件不会被改动）".to_string());
+    }
+    Ok(())
+}
+
 // ponytail: 有意截断，值域由调用方保证；如需严格检查改用 try_from
 #[allow(
     clippy::cast_possible_truncation,
@@ -327,6 +337,14 @@ mod tests {
         assert!(close(meta.modified().unwrap(), modified));
         assert!(close(meta.created().unwrap(), created));
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn test_ensure_output_not_source_dir() {
+        let paths = vec!["D:/photos/a.jpg".to_string(), "D:/photos/b.jpg".to_string()];
+        assert!(ensure_output_not_source_dir(&paths, "D:/photos").is_err());
+        assert!(ensure_output_not_source_dir(&paths, "D:/out").is_ok());
+        assert!(ensure_output_not_source_dir(&[], "D:/photos").is_ok());
     }
 
     #[test]

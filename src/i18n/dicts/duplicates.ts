@@ -58,6 +58,8 @@ const dict: Dict = {
   'dup.confirmGroup': { 'zh-CN': '{action} {n} 个重复文件（共 {size}）？', 'zh-TW': '{action} {n} 個重複檔案（共 {size}）？', en: '{action} {n} duplicate files ({size})?' },
   'dup.confirmGroupAll': { 'zh-CN': '{action}整组 {n} 个文件（含保留项，共 {size}）？', 'zh-TW': '{action}整組 {n} 個檔案（含保留項，共 {size}）？', en: '{action} all {n} files in the group (including keep, {size})?' },
   'dup.confirmSelected': { 'zh-CN': '{action}选中的 {n} 个文件？', 'zh-TW': '{action}選取的 {n} 個檔案？', en: '{action} {n} selected files?' },
+  // 彻底删除不可逆，作为确认框后缀追加，避免与回收站文案混淆
+  'dup.irreversible': { 'zh-CN': '，此操作无法恢复', 'zh-TW': '，此操作無法復原', en: ' — this cannot be undone' },
   'dup.cleanedCount': { 'zh-CN': '已清理 {n} 个文件', 'zh-TW': '已清理 {n} 個檔案', en: 'Cleaned {n} files' },
   'dup.cleanFailCount': { 'zh-CN': '{n} 个文件清理失败', 'zh-TW': '{n} 個檔案清理失敗', en: 'Failed to clean {n} files' },
   'dup.cleanCancelled': { 'zh-CN': '清理操作已取消', 'zh-TW': '清理操作已取消', en: 'Cleanup cancelled' },

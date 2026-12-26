@@ -4,7 +4,6 @@
       <h2>{{ t('ai.title') }}</h2>
       <p class="desc">{{ t('ai.desc') }}</p>
     </div>
-    <div class="page-content">
       <!-- 当前模型与置信度阈值 -->
       <div class="config-panel">
         <div class="config-row">
@@ -80,7 +79,9 @@
             </div>
           </div>
           <div class="face-list">
-            <div v-for="photo in group.photos" :key="photo.path" class="face-item clickable" @click="openFile(photo.path)" :title="photo.path">
+            <div v-for="photo in group.photos" :key="photo.path" class="face-item clickable" role="button"
+              tabindex="0" @click="openFile(photo.path)" @keydown.enter.prevent="openFile(photo.path)"
+              @keydown.space.prevent="openFile(photo.path)" :title="photo.path">
               <LazyThumb :path="photo.path" :crop="photo.crop" class="face-thumb" />
               <span class="face-name">{{ photo.name }}</span>
               <span class="face-sim">{{ (photo.similarity * 100).toFixed(0) }}%</span>
@@ -137,7 +138,9 @@
           <div class="result-list">
             <div v-for="result in failResults" :key="result.source_path" class="result-item error">
               <el-icon><CircleCloseFilled /></el-icon>
-              <span class="result-name clickable" @click="openFile(result.source_path)" :title="result.source_path">{{
+              <span class="result-name clickable" role="button" tabindex="0" @click="openFile(result.source_path)"
+                @keydown.enter.prevent="openFile(result.source_path)"
+                @keydown.space.prevent="openFile(result.source_path)" :title="result.source_path">{{
                 getFileName(result.source_path) }}</span>
               <span class="result-error-inline">{{ result.error }}</span>
             </div>
@@ -153,7 +156,9 @@
           <div class="result-list">
             <div v-for="result in successResults" :key="result.source_path" class="result-item success">
               <el-icon><SuccessFilled /></el-icon>
-              <span class="result-name clickable" @click="openFile(result.source_path)" :title="result.source_path">{{
+              <span class="result-name clickable" role="button" tabindex="0" @click="openFile(result.source_path)"
+                @keydown.enter.prevent="openFile(result.source_path)"
+                @keydown.space.prevent="openFile(result.source_path)" :title="result.source_path">{{
                 getFileName(result.source_path) }}</span>
               <span class="result-category">{{ result.category }}</span>
               <span class="result-confidence">{{ t('ai.result.confidence', { p: ((result.confidence || 0) * 100).toFixed(0) }) }}</span>
@@ -161,7 +166,6 @@
           </div>
         </div>
       </div>
-    </div>
   </div>
 </template>
 
@@ -928,5 +932,9 @@ async function archiveByPerson() {
   font-size: 13px;
   color: var(--text-secondary);
   flex-shrink: 0;
+}
+.clickable:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 </style>

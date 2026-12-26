@@ -4,7 +4,6 @@
       <h2>{{ t('organize.title') }}</h2>
       <p class="desc">{{ t('organize.desc') }}</p>
     </div>
-    <div class="page-content">
       <div class="config-panel">
         <div class="config-item">
           <label>{{ t('organize.timeSourceLabel') }}</label>
@@ -19,13 +18,16 @@
           <label>{{ t('organize.tagsLabel') }}</label>
           <div class="tag-selector">
             <div class="tag-grid">
-              <div v-for="tag in availableTags" :key="tag.value" class="tag-chip" @click="addTag(tag.value)">
+              <div v-for="tag in availableTags" :key="tag.value" class="tag-chip" role="button" tabindex="0"
+                @click="addTag(tag.value)" @keydown.enter.prevent="addTag(tag.value)"
+                @keydown.space.prevent="addTag(tag.value)">
                 <el-icon>
                   <component :is="tag.icon" />
                 </el-icon>
                 <span>{{ tag.label }}</span>
               </div>
-              <div class="tag-chip" @click="addCustom">
+              <div class="tag-chip" role="button" tabindex="0" @click="addCustom"
+                @keydown.enter.prevent="addCustom" @keydown.space.prevent="addCustom">
                 <el-icon>
                   <EditPen />
                 </el-icon>
@@ -96,7 +98,9 @@
               <el-icon>
                 <CircleCloseFilled />
               </el-icon>
-              <span class="result-name clickable" @click="openFile(result.source_path)" :title="result.source_path">{{
+              <span class="result-name clickable" role="button" tabindex="0" @click="openFile(result.source_path)"
+                @keydown.enter.prevent="openFile(result.source_path)"
+                @keydown.space.prevent="openFile(result.source_path)" :title="result.source_path">{{
                 getFileName(result.source_path) }}</span>
               <span class="result-error-inline">{{ result.error }}</span>
             </div>
@@ -115,16 +119,19 @@
               <el-icon>
                 <SuccessFilled />
               </el-icon>
-              <span class="result-name clickable" @click="openFile(result.source_path)" :title="result.source_path">{{
+              <span class="result-name clickable" role="button" tabindex="0" @click="openFile(result.source_path)"
+                @keydown.enter.prevent="openFile(result.source_path)"
+                @keydown.space.prevent="openFile(result.source_path)" :title="result.source_path">{{
                 getFileName(result.source_path) }}</span>
               <span class="result-arrow">→</span>
-              <span class="result-target clickable" @click="openFile(result.target_path)" :title="result.target_path">{{
+              <span class="result-target clickable" role="button" tabindex="0" @click="openFile(result.target_path)"
+                @keydown.enter.prevent="openFile(result.target_path)"
+                @keydown.space.prevent="openFile(result.target_path)" :title="result.target_path">{{
                 getRelativePath(result.target_path, outputDir) }}</span>
             </div>
           </div>
         </div>
       </div>
-    </div>
   </div>
 </template>
 
@@ -364,5 +371,11 @@ async function startOrganize() {
 /* Page-specific overrides (shared styles in components.css) */
 .result-name {
   max-width: 200px;
+}
+
+.tag-chip:focus-visible,
+.clickable:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 </style>

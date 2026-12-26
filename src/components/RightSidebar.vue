@@ -6,32 +6,30 @@
       </el-icon>
       <p>{{ t('sidebar.right.selectDir') }}</p>
     </div>
-    <div v-else class="detail-content">
-      <div class="stats-section">
-        <div class="stats-row">
-          <span class="stats-label">{{ t('sidebar.right.totalFiles') }}</span>
-          <span class="stats-value">{{ dirStats.total_files }}</span>
-        </div>
-        <div class="stats-row">
-          <span class="stats-label">{{ t('sidebar.right.totalDirs') }}</span>
-          <span class="stats-value">{{ dirStats.total_dirs }}</span>
-        </div>
-        <div class="stats-row">
-          <span class="stats-label">{{ t('sidebar.right.totalSize') }}</span>
-          <span class="stats-value">{{ formatSize(dirStats.total_size) }}</span>
-        </div>
-        <div class="stats-row">
-          <span class="stats-label">{{ t('sidebar.right.oldestFile') }}</span>
-          <span class="stats-value">{{ dirStats.oldest_file || t('sidebar.right.none') }}</span>
-        </div>
-        <div class="stats-row">
-          <span class="stats-label">{{ t('sidebar.right.newestFile') }}</span>
-          <span class="stats-value">{{ dirStats.newest_file || t('sidebar.right.none') }}</span>
-        </div>
-        <div v-if="Object.keys(dirStats.file_types).length > 0" class="file-types">
-          <div class="section-subtitle">{{ t('sidebar.right.fileTypeDist') }}</div>
-          <div ref="chartContainer" class="chart-container"></div>
-        </div>
+    <div v-else class="stats-section">
+      <div class="stats-row">
+        <span class="stats-label">{{ t('sidebar.right.totalFiles') }}</span>
+        <span class="stats-value">{{ dirStats.total_files }}</span>
+      </div>
+      <div class="stats-row">
+        <span class="stats-label">{{ t('sidebar.right.totalDirs') }}</span>
+        <span class="stats-value">{{ dirStats.total_dirs }}</span>
+      </div>
+      <div class="stats-row">
+        <span class="stats-label">{{ t('sidebar.right.totalSize') }}</span>
+        <span class="stats-value">{{ formatSize(dirStats.total_size) }}</span>
+      </div>
+      <div class="stats-row">
+        <span class="stats-label">{{ t('sidebar.right.oldestFile') }}</span>
+        <span class="stats-value">{{ dirStats.oldest_file || t('sidebar.right.none') }}</span>
+      </div>
+      <div class="stats-row">
+        <span class="stats-label">{{ t('sidebar.right.newestFile') }}</span>
+        <span class="stats-value">{{ dirStats.newest_file || t('sidebar.right.none') }}</span>
+      </div>
+      <div v-if="Object.keys(dirStats.file_types).length > 0" class="file-types">
+        <div class="section-subtitle">{{ t('sidebar.right.fileTypeDist') }}</div>
+        <div ref="chartContainer" class="chart-container"></div>
       </div>
     </div>
   </div>

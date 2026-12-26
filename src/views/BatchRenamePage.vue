@@ -4,7 +4,6 @@
       <h2>{{ t('rename.title') }}</h2>
       <p class="desc">{{ t('rename.desc') }}</p>
     </div>
-    <div class="page-content">
       <div class="config-panel">
         <div class="config-row">
           <div class="config-item">
@@ -25,13 +24,16 @@
           <label>{{ t('rename.tagsLabel') }}</label>
           <div class="tag-selector">
             <div class="tag-grid">
-              <div v-for="tag in availableTags" :key="tag.value" class="tag-chip" @click="addTag(tag.value)">
+              <div v-for="tag in availableTags" :key="tag.value" class="tag-chip" role="button" tabindex="0"
+                @click="addTag(tag.value)" @keydown.enter.prevent="addTag(tag.value)"
+                @keydown.space.prevent="addTag(tag.value)">
                 <el-icon>
                   <component :is="tag.icon" />
                 </el-icon>
                 <span>{{ t(tag.label) }}</span>
               </div>
-              <div class="tag-chip" @click="addCustom">
+              <div class="tag-chip" role="button" tabindex="0" @click="addCustom"
+                @keydown.enter.prevent="addCustom" @keydown.space.prevent="addCustom">
                 <el-icon>
                   <EditPen />
                 </el-icon>
@@ -39,7 +41,9 @@
               </div>
             </div>
             <div class="separator-grid">
-              <div v-for="sep in separators" :key="sep.value" class="sep-chip" @click="addSeparator(sep.value)">
+              <div v-for="sep in separators" :key="sep.value" class="sep-chip" role="button" tabindex="0"
+                @click="addSeparator(sep.value)" @keydown.enter.prevent="addSeparator(sep.value)"
+                @keydown.space.prevent="addSeparator(sep.value)">
                 <span>{{ t(sep.label) }}</span>
               </div>
             </div>
@@ -122,16 +126,19 @@
               <el-icon>
                 <SuccessFilled />
               </el-icon>
-              <span class="result-name clickable" @click="openFile(result.source_path)" :title="result.source_path">{{
+              <span class="result-name clickable" role="button" tabindex="0" @click="openFile(result.source_path)"
+                @keydown.enter.prevent="openFile(result.source_path)"
+                @keydown.space.prevent="openFile(result.source_path)" :title="result.source_path">{{
                 getFileName(result.source_path) }}</span>
               <span class="result-arrow">→</span>
-              <span class="result-target clickable" @click="openFile(result.target_path)" :title="result.target_path">{{
+              <span class="result-target clickable" role="button" tabindex="0" @click="openFile(result.target_path)"
+                @keydown.enter.prevent="openFile(result.target_path)"
+                @keydown.space.prevent="openFile(result.target_path)" :title="result.target_path">{{
                 result.new_name }}</span>
             </div>
           </div>
         </div>
       </div>
-    </div>
   </div>
 </template>
 
@@ -424,5 +431,12 @@ async function startRename() {
 
 .result-name {
   max-width: 200px;
+}
+
+.tag-chip:focus-visible,
+.sep-chip:focus-visible,
+.clickable:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 </style>

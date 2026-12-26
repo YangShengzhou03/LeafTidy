@@ -4,7 +4,6 @@
       <h2>{{ t('lq.title') }}</h2>
       <p class="desc">{{ t('lq.desc') }}</p>
     </div>
-    <div class="page-content">
       <div class="config-panel">
         <!-- 检测类型复选框组 -->
         <div class="config-item detection-types">
@@ -126,7 +125,6 @@
       <div class="result-panel" v-if="!scanning && scanResult && scanResult.images.length === 0 && scanned">
         <div class="empty-result">{{ t('lq.nothingFound') }}</div>
       </div>
-    </div>
   </div>
 </template>
 

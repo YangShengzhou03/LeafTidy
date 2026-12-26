@@ -85,9 +85,9 @@ const dict: Dict = {
     'en': 'Fix Date Taken',
   },
   'fixDate.desc': {
-    'zh-CN': '为拍摄时间丢失的照片补写 EXIF 拍摄时间，支持 JPG 格式',
-    'zh-TW': '為拍攝時間遺失的照片補寫 EXIF 拍攝時間，支援 JPG 格式',
-    'en': 'Write EXIF date taken back onto photos that lost it. Supports JPG.',
+    'zh-CN': '为拍摄时间丢失的照片补写 EXIF 拍摄时间，结果另存到保存位置，原文件不变。支持 JPG 格式',
+    'zh-TW': '為拍攝時間遺失的照片補寫 EXIF 拍攝時間，結果另存到儲存位置，原檔案不變。支援 JPG 格式',
+    'en': 'Write the date taken back onto photos. Results go to the save location; originals stay untouched. Supports JPG.',
   },
   'fixDate.sourceLabel': {
     'zh-CN': '时间来源',
@@ -187,9 +187,9 @@ const dict: Dict = {
     'en': 'Photo Privacy Cleanup',
   },
   'exif.desc': {
-    'zh-CN': '清除照片中的拍摄时间、GPS 位置、相机型号等隐私信息，支持 JPG 格式',
-    'zh-TW': '清除照片中的拍攝時間、GPS 位置、相機型號等隱私資訊，支援 JPG 格式',
-    'en': 'Strip capture date, GPS location, camera model and other private info from photos. Supports JPG.',
+    'zh-CN': '清除照片中的拍摄时间、GPS 位置、相机型号等隐私信息，结果另存到保存位置，原文件不变。支持 JPG 格式',
+    'zh-TW': '清除照片中的拍攝時間、GPS 位置、相機型號等隱私資訊，結果另存到儲存位置，原檔案不變。支援 JPG 格式',
+    'en': 'Strip date, GPS and camera info into new copies in the save location. Supports JPG.',
   },
   'exif.stripExif': {
     'zh-CN': 'EXIF 拍摄信息',
@@ -274,9 +274,9 @@ const dict: Dict = {
     'en': 'Write GPS Info',
   },
   'gps.desc': {
-    'zh-CN': '为照片补写 GPS 坐标，方便按地点分类整理，支持 JPG 格式',
-    'zh-TW': '為照片補寫 GPS 座標，方便按地點分類整理，支援 JPG 格式',
-    'en': 'Write GPS coordinates to photos for location-based organizing. Supports JPG.',
+    'zh-CN': '为照片补写 GPS 坐标，方便按地点分类整理，结果另存到保存位置，原文件不变。支持 JPG 格式',
+    'zh-TW': '為照片補寫 GPS 座標，方便按地點分類整理，結果另存到儲存位置，原檔案不變。支援 JPG 格式',
+    'en': 'Write GPS coordinates into new copies in the save location. Supports JPG.',
   },
   'gps.latLabel': {
     'zh-CN': '纬度',

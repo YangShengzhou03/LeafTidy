@@ -2,7 +2,7 @@ import type { Dict } from '../types'
 
 const dict: Dict = {
   'organize.title': { 'zh-CN': '文件整理', 'zh-TW': '檔案整理', en: 'Organize Files' },
-  'organize.desc': { 'zh-CN': '按类型、日期、大小等规则自动整理文件到目标目录', 'zh-TW': '按類型、日期、大小等規則自動整理檔案到目標目錄', en: 'Automatically organize files into the target directory by type, date, size and more' },
+  'organize.desc': { 'zh-CN': '按类型、日期、大小等规则自动整理文件到目标目录，原文件保持不变', 'zh-TW': '按類型、日期、大小等規則自動整理檔案到目標目錄，原檔案保持不變', en: 'Organize files into the target directory by type, date or size. Originals stay untouched' },
   'organize.timeSourceLabel': { 'zh-CN': '时间来源', 'zh-TW': '時間來源', en: 'Time source' },
   'organize.timeSourcePlaceholder': { 'zh-CN': '选择时间来源', 'zh-TW': '選擇時間來源', en: 'Select time source' },
   'organize.timeSource.modified': { 'zh-CN': '修改时间', 'zh-TW': '修改時間', en: 'Modified time' },

@@ -4,7 +4,6 @@
       <h2>{{ t('gps.title') }}</h2>
       <p class="desc">{{ t('gps.desc') }}</p>
     </div>
-    <div class="page-content">
       <div class="config-panel">
         <div class="config-row">
           <div class="config-item">
@@ -93,16 +92,19 @@
               <el-icon>
                 <SuccessFilled />
               </el-icon>
-              <span class="result-name clickable" @click="openFile(result.source_path)" :title="result.source_path">{{
+              <span class="result-name clickable" role="button" tabindex="0" @click="openFile(result.source_path)"
+                @keydown.enter.prevent="openFile(result.source_path)"
+                @keydown.space.prevent="openFile(result.source_path)" :title="result.source_path">{{
                 getFileName(result.source_path) }}</span>
               <span class="result-arrow">→</span>
-              <span class="result-target clickable" @click="openFile(result.target_path)" :title="result.target_path">{{
+              <span class="result-target clickable" role="button" tabindex="0" @click="openFile(result.target_path)"
+                @keydown.enter.prevent="openFile(result.target_path)"
+                @keydown.space.prevent="openFile(result.target_path)" :title="result.target_path">{{
                 getFileName(result.target_path) }}</span>
             </div>
           </div>
         </div>
       </div>
-    </div>
   </div>
 </template>
 
@@ -326,5 +328,9 @@ async function startWrite() {
 
 .result-name {
   max-width: 260px;
+}
+.clickable:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 </style>

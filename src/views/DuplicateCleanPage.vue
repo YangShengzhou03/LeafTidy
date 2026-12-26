@@ -4,13 +4,14 @@
       <h2>{{ t('dup.title') }}</h2>
       <p class="desc">{{ t('dup.desc') }}</p>
     </div>
-    <div class="page-content">
       <div class="config-panel">
         <div class="config-item">
           <label>{{ t('dup.detectMode') }}</label>
           <div class="option-grid">
-            <div v-for="opt in detectOptions" :key="opt.value" class="option-chip"
-              :class="{ active: detectMode === opt.value }" @click="detectMode = opt.value">
+            <div v-for="opt in detectOptions" :key="opt.value" class="option-chip" role="button" tabindex="0"
+              :class="{ active: detectMode === opt.value }" :aria-pressed="detectMode === opt.value"
+              @click="detectMode = opt.value" @keydown.enter.prevent="detectMode = opt.value"
+              @keydown.space.prevent="detectMode = opt.value">
               <el-icon>
                 <component :is="opt.icon" />
               </el-icon>
@@ -22,8 +23,11 @@
         <div class="config-item">
           <label>{{ t('dup.handleMode') }}</label>
           <div class="option-grid">
-            <div v-for="opt in handleOptions" :key="opt.value" class="option-chip"
-              :class="{ active: handleMode === opt.value, danger: opt.danger }" @click="handleMode = opt.value">
+            <div v-for="opt in handleOptions" :key="opt.value" class="option-chip" role="button" tabindex="0"
+              :class="{ active: handleMode === opt.value, danger: opt.danger }"
+              :aria-pressed="handleMode === opt.value" @click="handleMode = opt.value"
+              @keydown.enter.prevent="handleMode = opt.value"
+              @keydown.space.prevent="handleMode = opt.value">
               <el-icon>
                 <component :is="opt.icon" />
               </el-icon>
@@ -87,7 +91,7 @@
           </span>
         </div>
         <div class="duplicate-groups" v-if="scanResult.duplicate_groups.length > 0">
-          <div class="group-item" v-for="(group, index) in scanResult.duplicate_groups" :key="group.md5 || group.files[0]?.path || index">
+          <div class="group-item" v-for="(group, index) in visibleGroups" :key="group.md5 || group.files[0]?.path || index">
             <div class="group-header">
               <div class="group-info">
                 <span v-if="group.kind === 'similar'" class="group-md5">{{ t('dup.similarGroup') }}</span>
@@ -122,7 +126,9 @@
                   <Document />
                 </el-icon>
                 <div class="file-name-wrap">
-                  <span class="file-name clickable" @click="openFile(file.path)" :title="file.path">{{ file.name }}</span>
+                  <span class="file-name clickable" role="button" tabindex="0" @click="openFile(file.path)"
+                    @keydown.enter.prevent="openFile(file.path)" @keydown.space.prevent="openFile(file.path)"
+                    :title="file.path">{{ file.name }}</span>
                   <span class="file-tag original-tag" v-if="file.is_original && !selectedSet.has(file.path)">{{ group.kind === 'similar' ? t('dup.keepSharpest') : t('dup.keep') }}</span>
                 </div>
                 <span class="file-modified">{{ file.modified }}</span>
@@ -130,6 +136,7 @@
               </div>
             </div>
           </div>
+          <div v-if="hasMoreGroups" ref="groupsSentinelRef" class="groups-sentinel"></div>
         </div>
         <div class="empty-result" v-else>
           <el-icon class="empty-icon">
@@ -138,7 +145,6 @@
           <span>{{ t('dup.noDuplicates') }}</span>
         </div>
       </div>
-    </div>
   </div>
 </template>
 
@@ -153,6 +159,7 @@ import ProgressPanel from '@/components/ProgressPanel.vue'
 import { useFileOps } from '@/composables/useFileOps'
 import { useLog, type FileResult } from '@/composables/useLog'
 import { useBatchTask } from '@/composables/useBatchTask'
+import { useProgressiveList } from '@/composables/useProgressiveList'
 import { toMessage } from '@/utils/toMessage'
 import { TASK_EVENT, TASK_SCOPE } from '@/constants/tasks'
 import type { WorkDirectory, DuplicateScanResult, DuplicateGroup, BatchOperationResult, TaskProgress } from '@/types'
@@ -167,6 +174,11 @@ const detectMode = ref('both')
 const handleMode = ref('trash')
 const scanResult = ref<DuplicateScanResult | null>(null)
 const selectedFiles = ref<string[]>([])
+
+// 分组按需挂载，避免上千组时一次性创建全部 DOM
+const { visible: visibleGroups, hasMore: hasMoreGroups, sentinelRef: groupsSentinelRef } = useProgressiveList(
+  computed(() => scanResult.value?.duplicate_groups ?? [])
+)
 // 选中集合的 O(1) 视图，避免大列表下 includes 判断退化为 O(n²)
 const selectedSet = computed(() => new Set(selectedFiles.value))
 
@@ -386,9 +398,10 @@ async function confirmCleanGroup(group: DuplicateGroup) {
   const totalSize = formatSize(selectedSize)
 
   try {
-    const confirmText = includeOriginal
+    const confirmText = (includeOriginal
       ? t('dup.confirmGroupAll', { action: actionText, n: paths.length, size: totalSize })
-      : t('dup.confirmGroup', { action: actionText, n: paths.length, size: totalSize })
+      : t('dup.confirmGroup', { action: actionText, n: paths.length, size: totalSize }))
+      + (handleMode.value === 'delete' ? t('dup.irreversible') : '')
     await ElMessageBox.confirm(
       confirmText,
       t('dup.confirmTitle'),
@@ -413,7 +426,8 @@ async function confirmCleanSelected() {
 
   try {
     await ElMessageBox.confirm(
-      t('dup.confirmSelected', { action: actionText, n: paths.length }),
+      t('dup.confirmSelected', { action: actionText, n: paths.length })
+        + (handleMode.value === 'delete' ? t('dup.irreversible') : ''),
       t('dup.confirmTitle'),
       {
         confirmButtonText: t('dup.ok'),
@@ -691,5 +705,15 @@ async function cleanDuplicates(paths: string[]) {
 .selected-info {
   font-size: 13px;
   color: var(--text-muted);
+}
+
+.option-chip:focus-visible,
+.clickable:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.groups-sentinel {
+  height: 1px;
 }
 </style>

@@ -1,7 +1,6 @@
 <template>
   <el-config-provider :locale="epLocale">
     <div class="app">
-    <div class="main">
       <div class="sidebar-left" :style="{ width: layout.leftBarWidth + 'px' }">
         <div class="sidebar-header" @mousedown="startDragging">
           <div class="sidebar-title">
@@ -95,7 +94,6 @@
         <RightSidebar />
         <div class="resize-handle-right" @mousedown.stop="startResizeRight"></div>
       </div>
-    </div>
   </div>
 
   <el-dialog
@@ -522,6 +520,7 @@ onUnmounted(() => {
   height: 100vh;
   height: 100dvh;
   background: var(--bg);
+  display: flex;
 }
 
 /* 视图切换：旧视图淡出、新视图上移淡入（reduced-motion 下由全局规则归零）。
@@ -554,11 +553,6 @@ onUnmounted(() => {
   white-space: pre-wrap;
   max-height: 160px;
   overflow-y: auto;
-}
-
-.main {
-  height: 100%;
-  display: flex;
 }
 
 .sidebar-left {
